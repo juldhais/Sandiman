@@ -1,7 +1,7 @@
 # Status
 
-Current effort: UI/UX improvements (`docs/plans/ui-ux-improvements.md`) on branch
-`ui-ux-improvements`, not yet merged. Last updated: 2026-12-07
+Current effort: UI/UX improvements (`docs/plans/ui-ux-improvements.md`) merged to
+`main` (fast-forward, no pull request). Last updated: 2026-12-07
 
 | Phase | Scope | State |
 |---|---|---|
@@ -11,10 +11,10 @@ Current effort: UI/UX improvements (`docs/plans/ui-ux-improvements.md`) on branc
 | 4 | Command palette and keyboard shortcuts | Done |
 | – | Follow-ups: list search ignores hidden values; Geist fonts | Done |
 | – | Fix open issues #1 (npm audit) and #2 (lint warnings) | Done |
-| – | Pull request and merge to `main` | Not started |
+| – | Merge to `main` | Done |
 
 ## Known issues
 See `docs/ISSUES.md`.
 
 ## Next
-- Open a pull request for `ui-ux-improvements` and merge to `main`.
+- Verify clipboard copy in a real browser (issue #3).
