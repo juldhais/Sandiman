@@ -1,43 +1,71 @@
 /** Empty and zero-result states for the item list. */
-import { Plus, SearchX, Vault } from 'lucide-react'
+import { Inbox, Plus, SearchX, Tags, Vault } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
+/**
+ * Why the list is empty, from most to least fundamental: an empty vault wins
+ * over a search with no matches, which wins over a tag filter, which wins over
+ * a view (such as Expiring) that simply has nothing in it.
+ */
+export type EmptyStateKind = 'vault' | 'search' | 'tags' | 'scope'
+
+const COPY: Record<EmptyStateKind, { title: string; body: string }> = {
+  vault: {
+    title: 'Your vault is empty',
+    body: 'Add your first login, card, or other item to get started.',
+  },
+  search: {
+    title: 'No matches',
+    body: 'Nothing here matches that search. Try fewer or different words.',
+  },
+  tags: {
+    title: 'No items have all of these tags',
+    body: 'Deselect a tag to widen the filter.',
+  },
+  scope: {
+    title: 'Nothing here',
+    body: 'No items belong to this view yet.',
+  },
+}
+
 export function EmptyState({
-  hasItems,
-  isSearching,
+  kind,
   onAdd,
 }: {
-  hasItems: boolean
-  isSearching: boolean
+  kind: EmptyStateKind
   onAdd?: () => void
 }) {
-  if (isSearching && hasItems) {
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
-        <SearchX className="text-muted-foreground size-8" />
-        <p className="text-sm font-medium">No matches</p>
-        <p className="text-muted-foreground text-sm">
-          Nothing in this vault matches that search.
-        </p>
-      </div>
-    )
-  }
+  const Icon = kind === 'vault' ? Vault : kind === 'search' ? SearchX : kind === 'tags' ? Tags : Inbox
+  const copy = COPY[kind]
 
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-      <Vault className="text-muted-foreground size-8" />
+      <Icon className="text-muted-foreground size-8" />
       <div className="space-y-1">
-        <p className="text-sm font-medium">Your vault is empty</p>
-        <p className="text-muted-foreground text-sm">
-          Add your first login, card, or note to get started.
-        </p>
+        <p className="text-sm font-medium">{copy.title}</p>
+        <p className="text-muted-foreground text-sm">{copy.body}</p>
       </div>
-      {onAdd ? (
+      {kind === 'vault' && onAdd ? (
         <Button size="sm" onClick={onAdd}>
           <Plus />
           Add an item
         </Button>
       ) : null}
+    </div>
+  )
+}
+
+/** Desktop placeholder for the detail pane when no item is selected. */
+export function DetailPlaceholder({ itemCount }: { itemCount: number }) {
+  return (
+    <div className="text-muted-foreground hidden h-full flex-col items-center justify-center gap-2 p-8 text-center md:flex">
+      <Inbox className="size-8" />
+      <p className="text-sm font-medium">Select an item</p>
+      <p className="text-sm">
+        {itemCount === 0
+          ? 'Items you add will appear in the list.'
+          : 'Choose an item from the list to see its details.'}
+      </p>
     </div>
   )
 }

@@ -27,9 +27,11 @@ export interface ItemDetailProps {
   onBack: () => void
   onEdit: () => void
   onDelete: () => void
+  /** Opens the Tags view filtered to this tag. */
+  onTagClick?: (tag: string) => void
 }
 
-export function ItemDetail({ item, template, expiries, onBack, onEdit, onDelete }: ItemDetailProps) {
+export function ItemDetail({ item, template, expiries, onBack, onEdit, onDelete, onTagClick }: ItemDetailProps) {
   const settings = useVaultStore((state) => state.settings)
 
   // Field ids the user has chosen to reveal. Reset when switching items so a
@@ -85,11 +87,25 @@ export function ItemDetail({ item, template, expiries, onBack, onEdit, onDelete 
           <h2 className="truncate text-lg font-semibold">{item.title || 'Untitled'}</h2>
           <div className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-1.5 text-xs">
             <span>{template?.name ?? 'No template'}</span>
-            {item.tags.map((tag) => (
-              <Badge key={tag} variant="secondary">
-                {tag}
-              </Badge>
-            ))}
+            {item.tags.map((tag) =>
+              onTagClick ? (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => onTagClick(tag)}
+                  aria-label={`Show items tagged ${tag}`}
+                  className="focus-visible:ring-ring rounded-md focus-visible:ring-2 focus-visible:outline-none"
+                >
+                  <Badge variant="secondary" className="hover:bg-accent cursor-pointer">
+                    {tag}
+                  </Badge>
+                </button>
+              ) : (
+                <Badge key={tag} variant="secondary">
+                  {tag}
+                </Badge>
+              ),
+            )}
           </div>
         </div>
 

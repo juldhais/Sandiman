@@ -30,7 +30,6 @@ import { NotesModule } from '@/components/notes/NotesModule'
 import { ALL_NOTES_FOLDER_ID, resolveSelectedFolderId } from '@/storage/noteFolders'
 
 export function Workspace() {
-  const items = useVaultStore((state) => state.items)
   const notes = useVaultStore((state) => state.notes)
   const noteFolders = useVaultStore((state) => state.noteFolders)
   const templates = useVaultStore((state) => state.templates)
@@ -61,23 +60,6 @@ export function Workspace() {
         folderId: resolveSelectedFolderId(view.folderId, noteFolders, notes),
       }
     : view
-
-  const lastSync = settings.lastSyncAt
-    ? {
-        direction: 'none' as const,
-        itemsAfterMerge: items.length,
-        itemsReceived: 0,
-        itemsSent: 0,
-        templatesReceived: 0,
-        templatesSent: 0,
-        notesReceived: 0,
-        notesSent: 0,
-        foldersReceived: 0,
-        foldersSent: 0,
-        remoteWasNewer: false,
-        completedAt: settings.lastSyncAt,
-      }
-    : null
 
   function openCreate(templateId: string | null): void {
     setItemCreateRequest({ token: ++createToken.current, templateId })
@@ -121,11 +103,6 @@ export function Workspace() {
       ? view.view.id
       : null
     openCreate(templateId)
-  }
-
-  function handleAddNote(): void {
-    openCreateNote()
-    setMobileNavOpen(false)
   }
 
   async function handleSyncNow(): Promise<boolean> {
@@ -202,8 +179,6 @@ export function Workspace() {
   const sidebarProps: SidebarProps = {
     view: activeView,
     onViewChange: handleViewChange,
-    onAddItem: handleAddItem,
-    onAddNote: handleAddNote,
     onOpenTemplates: () => {
       setTemplatesOpen(true)
       setMobileNavOpen(false)
@@ -217,7 +192,9 @@ export function Workspace() {
       setMobileNavOpen(false)
     },
     onLock: lock,
-    lastSync,
+    lastSyncAt: settings.lastSyncAt,
+    syncing,
+    syncConfigured: isSyncConfigured(syncConfig),
   }
 
   return (
@@ -257,7 +234,7 @@ export function Workspace() {
               <span className="hidden sm:inline">Add note</span>
             </Button>
           ) : (
-            <Button size="sm" onClick={() => openCreate(view.module === 'vault' && view.view.kind === 'template' && view.view.id ? view.view.id : null)}>
+            <Button size="sm" onClick={handleAddItem}>
               <Plus />
               <span className="hidden sm:inline">Add item</span>
             </Button>
@@ -281,6 +258,7 @@ export function Workspace() {
         ) : (
           <VaultModule
             view={view.module === 'vault' ? view.view : { kind: 'all' }}
+            onViewChange={(next) => handleViewChange({ module: 'vault', view: next })}
             createRequest={itemCreateRequest}
             onCreateHandled={() => setItemCreateRequest(null)}
           />

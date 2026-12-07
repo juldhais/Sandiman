@@ -52,6 +52,11 @@ export interface ItemListProps {
   onSearchChange: (value: string) => void
   /** Expiry entries keyed by item id, for the row badges. */
   expiriesByItem: ReadonlyMap<string, ExpiryEntry[]>
+  /** True when the whole vault has no items, not just this view. */
+  vaultIsEmpty: boolean
+  /** True when a tag filter is narrowing `items`. */
+  tagFilterActive?: boolean
+  onAdd?: () => void
   loading?: boolean
 }
 
@@ -82,6 +87,9 @@ export function ItemList({
   search,
   onSearchChange,
   expiriesByItem,
+  vaultIsEmpty,
+  tagFilterActive = false,
+  onAdd,
   loading = false,
 }: ItemListProps) {
   const templateById = useMemo(
@@ -121,8 +129,8 @@ export function ItemList({
 
       {visible.length === 0 ? (
         <EmptyState
-          hasItems={items.length > 0}
-          isSearching={search.length > 0}
+          kind={vaultIsEmpty ? 'vault' : search.length > 0 ? 'search' : tagFilterActive ? 'tags' : 'scope'}
+          onAdd={onAdd}
         />
       ) : (
         <ul className="scrollbar-slim flex-1 divide-y overflow-y-auto">

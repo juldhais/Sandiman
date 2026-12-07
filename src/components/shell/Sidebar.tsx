@@ -6,7 +6,7 @@ import {
   KeyRound,
   Layers,
   LayoutGrid,
-  Plus,
+  Loader2,
   Settings,
   ShieldCheck,
   StickyNote,
@@ -16,9 +16,9 @@ import {
 } from 'lucide-react'
 import { collectExpiries } from '@/storage/expiry'
 import { ALL_NOTES_FOLDER_ID } from '@/storage/noteFolders'
+import { collectTagCounts } from '@/storage/tags'
 import type { VaultNoteFolder } from '@/storage/types'
 import { useVaultStore } from '@/state/vaultStore'
-import type { SyncOutcome } from '@/sync/types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
@@ -39,25 +39,26 @@ import type { ModuleView, VaultView } from './moduleView'
 export interface SidebarProps {
   view: ModuleView
   onViewChange: (view: ModuleView) => void
-  onAddItem: () => void
-  onAddNote: () => void
   onOpenTemplates: () => void
   onOpenSettings: () => void
   onOpenSync: () => void
   onLock: () => void
-  lastSync: SyncOutcome | null
+  /** Completion time of the last successful sync on this device, if any. */
+  lastSyncAt: number | null
+  syncing: boolean
+  syncConfigured: boolean
 }
 
 export function Sidebar({
   view,
   onViewChange,
-  onAddItem,
-  onAddNote,
   onOpenTemplates,
   onOpenSettings,
   onOpenSync,
   onLock,
-  lastSync,
+  lastSyncAt,
+  syncing,
+  syncConfigured,
 }: SidebarProps) {
   const items = useVaultStore((state) => state.items)
   const notes = useVaultStore((state) => state.notes)
@@ -82,11 +83,7 @@ export function Sidebar({
     return counts
   }, [items])
   const templatesWithItems = liveTemplates.filter((template) => (countsByTemplate.get(template.id) ?? 0) > 0)
-  const tags = useMemo(() => {
-    const seen = new Set<string>()
-    for (const item of items) for (const tag of item.tags) seen.add(tag)
-    return Array.from(seen).sort((left, right) => left.localeCompare(right))
-  }, [items])
+  const tags = useMemo(() => collectTagCounts(items), [items])
   const expiry = useMemo(
     () => collectExpiries(items, templates, settings.expiryWarningDays),
     [items, templates, settings.expiryWarningDays],
@@ -130,12 +127,6 @@ export function Sidebar({
             {saving ? <><Clock className="size-3" />Saving</> : <><Unlock className="size-3" />Unlocked</>}
           </p>
         </div>
-      </div>
-
-      <div className="px-3 pb-2">
-        <Button className="w-full" size="sm" onClick={view.module === 'notes' ? onAddNote : onAddItem}>
-          <Plus />{view.module === 'notes' ? 'Add note' : 'Add item'}
-        </Button>
       </div>
 
       <nav className="scrollbar-slim flex-1 space-y-2 overflow-y-auto px-2 pb-4">
@@ -204,13 +195,16 @@ export function Sidebar({
       </nav>
 
       <div className="border-t p-2">
-        {lastSync ? (
-          <p className="text-muted-foreground px-2 pb-2 text-xs">
-            Last sync · {new Date(lastSync.completedAt).toLocaleString()}
-          </p>
-        ) : null}
-        <Button variant="ghost" size="sm" className="text-muted-foreground w-full justify-start" onClick={onOpenSync}>
-          <UploadCloud className="size-4" />Sync
+        {/* Add and "Sync now" live only in the workspace header; the sidebar
+            reports sync state and opens the sync settings. */}
+        <Button variant="ghost" size="sm" className="text-muted-foreground h-auto w-full justify-start py-1.5" onClick={onOpenSync}>
+          {syncing ? <Loader2 className="size-4 animate-spin" /> : <UploadCloud className="size-4" />}
+          <span className="flex min-w-0 flex-col items-start text-left">
+            <span>Sync settings</span>
+            <span className="text-muted-foreground truncate text-xs font-normal">
+              {syncStatusText(syncing, syncConfigured, lastSyncAt)}
+            </span>
+          </span>
         </Button>
         <Button variant="ghost" size="sm" className="text-muted-foreground w-full justify-start" onClick={onOpenSettings}>
           <Settings className="size-4" />Settings
@@ -235,6 +229,13 @@ export function Sidebar({
       ) : null}
     </aside>
   )
+}
+
+function syncStatusText(syncing: boolean, configured: boolean, lastSyncAt: number | null): string {
+  if (syncing) return 'Syncing…'
+  if (!configured) return 'Not set up'
+  if (lastSyncAt === null) return 'Not synced yet'
+  return `Synced ${new Date(lastSyncAt).toLocaleString()}`
 }
 
 function ModuleHeading({

@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ALL_NOTES_FOLDER_ID } from '@/storage/noteFolders'
+import { showUndoToast } from '@/components/undoToast'
 
 const MilkdownMarkdownEditor = lazy(() =>
   import('@/components/notes/MilkdownMarkdownEditor').then((module) => ({
@@ -57,8 +58,8 @@ export function NotesModule({
   const addNote = useVaultStore((state) => state.addNote)
   const updateNote = useVaultStore((state) => state.updateNote)
   const deleteNote = useVaultStore((state) => state.deleteNote)
+  const restoreNote = useVaultStore((state) => state.restoreNote)
   const [query, setQuery] = useState('')
-  const [pendingDelete, setPendingDelete] = useState<VaultNote | null>(null)
   const handledCreateRequest = useRef(false)
 
   const createNote = useCallback(async (): Promise<void> => {
@@ -90,6 +91,16 @@ export function NotesModule({
   const selected = candidate && (
     folderId === ALL_NOTES_FOLDER_ID || (candidate.folderId ?? null) === folderId
   ) ? candidate : null
+
+  function removeNote(note: VaultNote): void {
+    if (selectedId === note.id) onSelect(null)
+    void deleteNote(note.id)
+    showUndoToast({
+      title: `Deleted “${note.title || 'Untitled'}”`,
+      description: 'It will also be removed from your other devices at the next sync.',
+      onUndo: () => restoreNote(note.id),
+    })
+  }
 
   async function moveNoteToFolder(
     id: string,
@@ -141,7 +152,7 @@ export function NotesModule({
             onUpdate={updateNote}
             onMove={moveNoteToFolder}
             onBack={() => onSelect(null)}
-            onDelete={() => setPendingDelete(selected)}
+            onDelete={() => removeNote(selected)}
           />
         ) : (
           <div className="text-muted-foreground flex h-full items-center justify-center p-8 text-center text-sm">
@@ -150,26 +161,6 @@ export function NotesModule({
         )}
       </section>
 
-      <Dialog open={pendingDelete !== null} onOpenChange={(open) => { if (!open) setPendingDelete(null) }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete this note?</DialogTitle>
-            <DialogDescription>
-              “{pendingDelete?.title}” will be removed from this device. A deletion marker is kept so the deletion reaches other devices on the next sync.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setPendingDelete(null)}>Cancel</Button>
-            <Button variant="destructive" onClick={() => {
-              if (pendingDelete) {
-                void deleteNote(pendingDelete.id)
-                if (selectedId === pendingDelete.id) onSelect(null)
-              }
-              setPendingDelete(null)
-            }}>Delete note</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }
