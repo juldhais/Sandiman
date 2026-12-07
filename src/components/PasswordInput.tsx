@@ -50,6 +50,10 @@ export function PasswordInput({
         value={value}
         className={cn(
           revealable && (endAdornment ? 'pr-20 font-mono-numbers' : 'pr-10 font-mono-numbers'),
+          // Revealed secrets use the monospace face so look-alike characters
+          // (I/l/1, O/0) can be told apart when reading a password aloud or
+          // typing it on another device.
+          !masked && 'font-mono',
           className,
         )}
         {...props}

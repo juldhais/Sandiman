@@ -32,6 +32,9 @@
   account key in plaintext.
 - Keep user-facing warnings clear about access and consequences, especially for
   destructive actions.
+- Make no third-party requests at runtime. Fonts and other assets are bundled
+  (Geist and Geist Mono come from `@fontsource-variable/*` and are imported in
+  `main.tsx`), never loaded from a CDN such as Google Fonts.
 - UI text is written for the user and explains consequences, especially for
   destructive and irreversible actions.
 

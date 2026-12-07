@@ -4,6 +4,16 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
+ * Typeface: Geist for the interface, Geist Mono for secrets and code. Kept
+ * in a plain @theme block (not `inline`) so `var(--font-sans)` also exists at
+ * runtime for the note editor below.
+ */
+@theme {
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/*
  * Sandiman theme.
  *
  * Colour is expressed entirely through tokens so the dark theme is a single
@@ -165,8 +175,7 @@
   }
 
   body {
-    @apply bg-background text-foreground;
-    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    @apply bg-background text-foreground font-sans antialiased;
   }
 
   /*
@@ -223,6 +232,10 @@
   --crepe-color-hover: var(--accent);
   --crepe-color-selected: var(--accent);
   --crepe-color-inline-area: var(--muted);
+  /* Crepe's theme defaults to serif titles; keep notes in the app typeface. */
+  --crepe-font-default: var(--font-sans);
+  --crepe-font-title: var(--font-sans);
+  --crepe-font-code: var(--font-mono);
   font-family: inherit;
 }
 

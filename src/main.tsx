@@ -1,6 +1,11 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
+// Fonts are bundled rather than loaded from a CDN: a password manager should
+// make no third-party requests, and the offline app shell must render the
+// same typeface. Only the upright variable fonts are imported (no italics).
+import '@fontsource-variable/geist'
+import '@fontsource-variable/geist-mono'
 import './index.css'
 
 const container = document.getElementById('root')
