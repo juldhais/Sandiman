@@ -5,7 +5,11 @@ import { collectTagCounts, filterByTags } from '@/storage/tags'
 import { resolveRecent } from '@/state/recents'
 import type { VaultItem, VaultTemplate } from '@/storage/types'
 import { useVaultStore } from '@/state/vaultStore'
+import { useShortcuts } from '@/state/useShortcuts'
+import { findCopyTarget } from '@/storage/itemFields'
+import { toast } from 'sonner'
 import type { VaultView } from '@/components/shell/moduleView'
+import { copyValue } from '@/components/copyValue'
 import { showUndoToast } from '@/components/undoToast'
 import { DetailPlaceholder } from '@/components/vault/EmptyState'
 import { ItemDetail } from '@/components/vault/ItemDetail'
@@ -19,11 +23,16 @@ export function VaultModule({
   onViewChange,
   createRequest,
   onCreateHandled,
+  selectRequest,
+  onSelectHandled,
 }: {
   view: VaultView
   onViewChange: (view: VaultView) => void
   createRequest: { token: number; templateId: string | null } | null
   onCreateHandled: () => void
+  /** Opens an item chosen elsewhere (the command palette). */
+  selectRequest: { token: number; itemId: string } | null
+  onSelectHandled: () => void
 }) {
   const items = useVaultStore((state) => state.items)
   const templates = useVaultStore((state) => state.templates)
@@ -40,6 +49,8 @@ export function VaultModule({
     { open: false } | { open: true; item: VaultItem | null; templateId: string | null }
   >({ open: false })
   const handledCreateToken = useRef<number | null>(null)
+  const handledSelectToken = useRef<number | null>(null)
+  const listRef = useRef<HTMLDivElement>(null)
 
   const liveTemplates = useMemo(() => templates.filter((template) => !template.deleted), [templates])
   const templateById = useMemo(
@@ -105,6 +116,92 @@ export function VaultModule({
     if (view.kind !== 'recent') markItemUsed(id)
   }
 
+  useEffect(() => {
+    if (!selectRequest || handledSelectToken.current === selectRequest.token) return
+    handledSelectToken.current = selectRequest.token
+    selectItem(selectRequest.itemId)
+    onSelectHandled()
+  })
+
+  // Keyboard navigation uses real DOM focus on the row buttons (roving focus)
+  // rather than a separate highlight, so Enter opens the row natively and
+  // screen readers announce the focused item.
+  function rowButtons(): HTMLElement[] {
+    return Array.from(listRef.current?.querySelectorAll<HTMLElement>('[data-item-row]') ?? [])
+  }
+
+  function focusedRowId(): string | null {
+    const active = document.activeElement
+    if (!(active instanceof HTMLElement) || !listRef.current?.contains(active)) return null
+    return active.closest<HTMLElement>('[data-item-row]')?.dataset.itemRow ?? null
+  }
+
+  function moveFocus(step: 1 | -1): void {
+    const rows = rowButtons()
+    if (rows.length === 0) return
+    const current = focusedRowId() ?? selectedId
+    const index = rows.findIndex((row) => row.dataset.itemRow === current)
+    const next = index === -1 ? (step === 1 ? 0 : rows.length - 1) : Math.min(rows.length - 1, Math.max(0, index + step))
+    rows[next].focus()
+  }
+
+  /** The item a shortcut acts on: the focused row, else the open item. */
+  function shortcutTarget(): VaultItem | null {
+    const id = focusedRowId() ?? selectedId
+    return id ? (items.find((item) => item.id === id) ?? null) : null
+  }
+
+  async function copyFromTarget(kind: 'password' | 'username'): Promise<void> {
+    const item = shortcutTarget()
+    if (!item) return
+    const template = item.templateId ? (templateById.get(item.templateId) ?? null) : null
+    const target = findCopyTarget(item, template, kind)
+    if (!target) {
+      toast.info(kind === 'password' ? 'This item has no password' : 'This item has no username')
+      return
+    }
+    const copied = await copyValue({
+      value: target.value,
+      secret: target.secret,
+      label: target.label,
+      clearAfterSeconds: settings.clipboardClearSeconds,
+    })
+    if (copied) markItemUsed(item.id)
+  }
+
+  function withTarget(action: (item: VaultItem) => void): () => void {
+    return () => {
+      const item = shortcutTarget()
+      if (item) action(item)
+    }
+  }
+
+  useShortcuts(
+    view.kind === 'expiring'
+      ? []
+      : [
+          { key: 'ArrowDown', handler: () => moveFocus(1) },
+          { key: 'j', handler: () => moveFocus(1) },
+          { key: 'ArrowUp', handler: () => moveFocus(-1) },
+          { key: 'k', handler: () => moveFocus(-1) },
+          {
+            key: 'Escape',
+            handler: () => {
+              if (!selectedId) return
+              const id = selectedId
+              setSelectedId(null)
+              // Return focus to the row so arrow keys continue from there.
+              requestAnimationFrame(() => rowButtons().find((row) => row.dataset.itemRow === id)?.focus())
+            },
+          },
+          { key: 'c', handler: () => void copyFromTarget('password') },
+          { key: 'u', handler: () => void copyFromTarget('username') },
+          { key: 'e', handler: withTarget(openEdit) },
+          { key: 'Delete', handler: withTarget((item) => removeItem(item.id)) },
+          { key: 'Backspace', mod: true, handler: withTarget((item) => removeItem(item.id)) },
+        ],
+  )
+
   function toggleTag(tag: string): void {
     setSelectedTags((current) =>
       current.includes(tag) ? current.filter((entry) => entry !== tag) : [...current, tag],
@@ -147,7 +244,7 @@ export function VaultModule({
               onClear={() => setSelectedTags([])}
             />
           ) : null}
-          <div className="min-h-0 flex-1">
+          <div ref={listRef} className="min-h-0 flex-1">
             <ItemList
               items={scopedItems}
               templates={liveTemplates}

@@ -130,35 +130,57 @@ Phase 3 notes:
   revealed fields, the same as after an edit.
 - Undo (step 6 in the original numbering) was delivered in Phase 1.
 
-### Phase 4: Command palette and shortcuts
-1. `npm i cmdk`, plus a shadcn-style `src/components/ui/command.tsx` wrapper on
+### Phase 4: Command palette and shortcuts (done 2026-12-07)
+1. [x] `npm i cmdk`, plus a shadcn-style `src/components/ui/command.tsx` wrapper on
    top of the existing Radix Dialog.
-2. **Pure module `src/components/shell/paletteIndex.ts`**:
+2. [x] **Pure module `src/components/shell/paletteIndex.ts`**:
    - Builds entries from items (title, safe subtitle using the same rule as
      `subtitleFor`, which moves to a shared pure helper, plus tags), note
      titles, folders and actions.
    - Ranks favourites and recents first.
    - Unit tests, including "masked/password values are never indexed".
-3. **`src/components/shell/CommandPalette.tsx`**: selecting an entry navigates
+3. [x] **`src/components/shell/CommandPalette.tsx`**: selecting an entry navigates
    or selects the item or note, or runs the action. Mounted in `Workspace`,
    with a search icon button in the header on mobile.
-4. **Pure module `src/lib/shortcuts.ts`**:
+4. [x] **Pure module `src/lib/shortcuts.ts`**:
    - `isTypingTarget(event)`, which counts input, textarea, select,
      `[contenteditable]` and `.milkdown` as typing targets.
    - `matchShortcut(event, map)`, which handles Mod for Ctrl or Cmd.
    - Tests for both.
-5. **`src/state/useShortcuts.ts` hook** in `Workspace`:
+5. [x] **`src/state/useShortcuts.ts` hook** in `Workspace`:
    - Global keys: K, ?, N, L, /.
    - Vault-list keys (↑↓ j k Enter Esc C U E Delete) handled through callbacks
      that `VaultModule`/`ItemList` register.
    - `C`/`U` reuse the clipboard path with `clipboardClearSeconds`, and copying
      the password counts as secret.
    - A toast confirms each copy without showing the value.
-6. **List focus**: the `ItemList` keyboard cursor scrolls into view and sets
+6. [x] **List focus**: the `ItemList` keyboard cursor scrolls into view and sets
    `aria-activedescendant` or roving focus.
-7. **`ShortcutHelpDialog`**, opened with `?` and from the palette.
-8. **Docs**: `docs/features.md` gets a shortcut table. `docs/architecture.md`
+7. [x] **`ShortcutHelpDialog`**, opened with `?` and from the palette.
+8. [x] **Docs**: `docs/features.md` gets a shortcut table. `docs/architecture.md`
    gets a mention if new folders appear.
+
+Phase 4 notes:
+- The palette turns off cmdk's own filter and uses `searchPalette` for
+  matching and ranking. With an empty query it shows Favourites, Recent and
+  Actions; once you type, it searches Items, Notes, Folders and Actions, so no
+  item appears twice.
+- The subtitle rule moved to `src/storage/itemFields.ts` (`itemSubtitle`,
+  `isSensitiveField`), along with `findCopyTarget` for the C/U keys. The
+  clipboard and toast logic moved from `CopyButton` to
+  `src/components/copyValue.ts`.
+- List navigation moves real DOM focus between rows instead of tracking a
+  separate highlight. Enter opens a row natively, screen readers announce the
+  focused item, and C/U/E/Delete act on the focused row, or on the open item
+  if no row is focused.
+- The `useShortcuts` hook skips shortcuts while a dialog, sheet, menu or
+  select list is open (`hasOpenOverlay`). Mod+K still closes the palette.
+- The header Search button shows on every screen size (with a "Ctrl K" hint
+  from `lg`), not just mobile, so the palette is easy to find.
+- Delete also works with Mod+Backspace, for Mac keyboards without a Delete
+  key.
+- Unchanged and worth a later look: the existing item-list search (not the
+  palette) still matches masked field values.
 
 ## Validation
 - After each phase: `npm run typecheck`, `npm test`, `npm run build`,

@@ -5,9 +5,12 @@
  * browsing and editing state; all data shown here is already decrypted.
  */
 import { useRef, useState } from 'react'
-import { Loader2, Menu, Plus, RefreshCw } from 'lucide-react'
+import { Loader2, Menu, Plus, RefreshCw, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import { useVaultStore } from '@/state/vaultStore'
+import { useShortcuts } from '@/state/useShortcuts'
+import { useTheme } from '@/state/useTheme'
+import { hasOpenOverlay, isMacPlatform } from '@/lib/shortcuts'
 import { SyncError, readRemoteSyncKdf, runSync } from '@/sync/syncEngine'
 import { changeMasterPassword, WrongPasswordError } from '@/storage/vaultService'
 import { isSyncConfigured } from '@/sync/types'
@@ -27,6 +30,8 @@ import { SyncPasswordDialog } from '@/components/sync/SyncPasswordDialog'
 import { SettingsPanel } from '@/components/settings/SettingsPanel'
 import { TemplateManager } from '@/components/templates/TemplateManager'
 import { NotesModule } from '@/components/notes/NotesModule'
+import { CommandPalette, type PaletteActionId } from '@/components/shell/CommandPalette'
+import { ShortcutHelpDialog } from '@/components/shell/ShortcutHelpDialog'
 import { ALL_NOTES_FOLDER_ID, resolveSelectedFolderId } from '@/storage/noteFolders'
 
 export function Workspace() {
@@ -46,6 +51,10 @@ export function Workspace() {
     { token: number; templateId: string | null } | null
   >(null)
   const createToken = useRef(0)
+  const [itemSelectRequest, setItemSelectRequest] = useState<{ token: number; itemId: string } | null>(null)
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
+  const { resolved: resolvedTheme, setTheme } = useTheme()
   const [templatesOpen, setTemplatesOpen] = useState(false)
   const [syncOpen, setSyncOpen] = useState(false)
   const [syncing, setSyncing] = useState(false)
@@ -106,6 +115,56 @@ export function Workspace() {
       : null
     openCreate(templateId)
   }
+
+  function openItemFromPalette(itemId: string): void {
+    // Switch to All items first so the item is guaranteed to be in scope.
+    handleViewChange({ module: 'vault', view: { kind: 'all' } })
+    setItemSelectRequest({ token: ++createToken.current, itemId })
+  }
+
+  function openNoteFromPalette(noteId: string): void {
+    setNoteCreateRequested(false)
+    setView({ module: 'notes', folderId: ALL_NOTES_FOLDER_ID })
+    setSelectedNoteId(noteId)
+  }
+
+  function runPaletteAction(action: PaletteActionId): void {
+    switch (action) {
+      case 'add-item': return openCreate(null)
+      case 'add-note': return openCreateNote()
+      case 'sync-now': return void handleSyncNow()
+      case 'sync-settings': return setSyncOpen(true)
+      case 'settings': return setSettingsOpen(true)
+      case 'templates': return setTemplatesOpen(true)
+      case 'toggle-theme': return setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')
+      case 'shortcuts': return setHelpOpen(true)
+      case 'lock': return lock()
+    }
+  }
+
+  function focusSearch(): void {
+    // Both list modules mark their search box; only the visible one exists.
+    const input = document.querySelector<HTMLInputElement>('input[data-search-input]')
+    input?.focus()
+    input?.select()
+  }
+
+  useShortcuts([
+    {
+      key: 'k',
+      mod: true,
+      allowWhileTyping: true,
+      allowInOverlay: true,
+      handler: () => {
+        if (paletteOpen) setPaletteOpen(false)
+        else if (!hasOpenOverlay()) setPaletteOpen(true)
+      },
+    },
+    { key: '/', handler: focusSearch },
+    { key: 'n', handler: () => (view.module === 'notes' ? openCreateNote() : handleAddItem()) },
+    { key: 'l', handler: lock },
+    { key: '?', handler: () => setHelpOpen(true) },
+  ])
 
   async function handleSyncNow(): Promise<boolean> {
     if (syncing || !isSyncConfigured(syncConfig)) return false
@@ -222,6 +281,21 @@ export function Workspace() {
           <Button
             variant="outline"
             size="sm"
+            onClick={() => setPaletteOpen(true)}
+            aria-label="Search everything"
+            aria-keyshortcuts={isMacPlatform() ? 'Meta+K' : 'Control+K'}
+            className="text-muted-foreground"
+          >
+            <Search />
+            <span className="hidden lg:inline">Search</span>
+            <kbd className="bg-muted hidden rounded border px-1 font-mono text-[0.7rem] lg:inline">
+              {isMacPlatform() ? '⌘K' : 'Ctrl K'}
+            </kbd>
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() => void handleSyncNow()}
             disabled={!isSyncConfigured(syncConfig) || syncing}
             aria-label="Sync now"
@@ -261,6 +335,8 @@ export function Workspace() {
           <VaultModule
             view={view.module === 'vault' ? view.view : { kind: 'all' }}
             onViewChange={(next) => handleViewChange({ module: 'vault', view: next })}
+            selectRequest={itemSelectRequest}
+            onSelectHandled={() => setItemSelectRequest(null)}
             createRequest={itemCreateRequest}
             onCreateHandled={() => setItemCreateRequest(null)}
           />
@@ -292,6 +368,15 @@ export function Workspace() {
         onSubmit={handleSyncPasswordSubmit}
       />
       <SettingsPanel open={settingsOpen} onOpenChange={setSettingsOpen} />
+      <CommandPalette
+        open={paletteOpen}
+        onOpenChange={setPaletteOpen}
+        onSelectItem={openItemFromPalette}
+        onSelectNote={openNoteFromPalette}
+        onSelectFolder={(folderId) => handleViewChange({ module: 'notes', folderId })}
+        onAction={runPaletteAction}
+      />
+      <ShortcutHelpDialog open={helpOpen} onOpenChange={setHelpOpen} />
     </div>
   )
 }

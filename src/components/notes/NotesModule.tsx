@@ -114,7 +114,7 @@ export function NotesModule({
     <div className="grid h-full min-h-0 grid-cols-1 md:grid-cols-[22rem_minmax(0,1fr)]">
       <section className={`min-h-0 flex-col border-r ${selected ? 'hidden md:flex' : 'flex'}`}>
         <div className="flex h-14 shrink-0 items-center gap-2 border-b px-3">
-          <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search notes" aria-label="Search notes" type="search" />
+          <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search notes" aria-label="Search notes" type="search" data-search-input />
         </div>
         {visible.length === 0 ? (
           <div className="text-muted-foreground flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-sm">

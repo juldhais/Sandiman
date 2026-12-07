@@ -12,6 +12,26 @@
   Recent (items opened or copied from this session; held in memory only and
   cleared on lock, so it never reaches disk or GitHub), Expiring, and a Tags view
   whose chips filter to items carrying every selected tag.
+- **Command palette:** Ctrl/Cmd+K (or the header Search button) jumps to items,
+  note titles and folders, and runs actions such as add, sync, lock and theme.
+  It searches item titles, the non-sensitive list subtitle, tags and template
+  names only; masked values, password-labelled fields, item notes and note
+  bodies are never indexed (`components/shell/paletteIndex.ts`).
+- **Keyboard shortcuts:** ignored while typing in a field or the note editor
+  and while a dialog or menu is open. `?` shows them in the app.
+
+  | Keys | Action |
+  |---|---|
+  | Ctrl/Cmd+K | Command palette |
+  | `/` | Focus search |
+  | `N` | New item (new note in Notes) |
+  | `L` | Lock |
+  | `?` | Shortcut help |
+  | `↑`/`↓`, `K`/`J` | Move through the item list (Enter opens) |
+  | `Esc` | Close the open item |
+  | `C` / `U` | Copy password (auto-clears) / username |
+  | `E` | Edit item |
+  | `Delete`, Ctrl/Cmd+Backspace | Delete item (with undo) |
 - **Delete with undo:** Deleting an item or note takes effect immediately and
   shows an Undo toast for about eight seconds. Locking dismisses the toast.
   Folder deletes ask for confirmation instead, because they cannot be restored.

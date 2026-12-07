@@ -7,6 +7,7 @@
 import { useMemo } from 'react'
 import { AlertTriangle, Star } from 'lucide-react'
 import { resolveFields } from '@/storage/templateEngine'
+import { itemSubtitle } from '@/storage/itemFields'
 import type { ExpiryEntry } from '@/storage/expiry'
 import type { VaultItem, VaultTemplate } from '@/storage/types'
 import { cn } from '@/lib/cn'
@@ -23,23 +24,6 @@ import {
 import { EmptyState, type EmptyStateKind } from '@/components/vault/EmptyState'
 import { ExpiryBadge } from '@/components/ExpiryBadge'
 import { TemplateIcon } from '@/components/TemplateIcon'
-
-/** Short secondary line: the first non-empty, non-sensitive field value. */
-function subtitleFor(item: VaultItem, template: VaultTemplate | null): string {
-  const fields = resolveFields(item, template).filter(
-    (field) =>
-      field.value.trim() &&
-      field.def.type !== 'note' &&
-      field.def.type !== 'masked' &&
-      field.def.id.toLowerCase() !== 'password' &&
-      field.def.label.toLowerCase() !== 'password',
-  )
-  const preferred =
-    fields.find((field) => field.id === 'username') ??
-    fields.find((field) => field.id === 'cardNumber') ??
-    fields[0]
-  return preferred?.value.trim() ?? ''
-}
 
 export interface ItemListProps {
   items: readonly VaultItem[]
@@ -136,6 +120,7 @@ export function ItemList({
           placeholder="Search this vault"
           aria-label="Search vault items"
           type="search"
+          data-search-input
         />
       </div>
 
@@ -156,14 +141,15 @@ export function ItemList({
               <li key={item.id}>
                 <div
                   className={cn(
-                    'group hover:bg-accent/50 flex items-center gap-3 px-3 py-2.5 transition-colors',
+                    'group hover:bg-accent/50 has-[[data-item-row]:focus-visible]:ring-ring flex items-center gap-3 px-3 py-2.5 transition-colors has-[[data-item-row]:focus-visible]:ring-2 has-[[data-item-row]:focus-visible]:ring-inset',
                     isSelected && 'before:bg-primary relative bg-accent before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full',
                   )}
                 >
                   <button
                     type="button"
                     onClick={() => onSelect(item.id)}
-                    className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                    data-item-row={item.id}
+                    className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none"
                     aria-current={isSelected ? 'true' : undefined}
                   >
                     <span
@@ -186,7 +172,7 @@ export function ItemList({
                         ) : null}
                       </span>
                       <span className="text-muted-foreground block truncate text-xs">
-                        {subtitleFor(item, template)}
+                        {itemSubtitle(item, template)}
                       </span>
                     </span>
                   </button>

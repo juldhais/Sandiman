@@ -1,15 +1,11 @@
 /**
- * Click-to-copy control.
- *
- * Secrets go through the auto-clearing clipboard path; non-secrets such as
- * usernames are copied plainly, because overwriting a user's clipboard to
- * clear "alice@example.com" would be pure friction.
+ * Click-to-copy control. The clipboard rules and toasts live in `copyValue`,
+ * shared with the copy shortcuts.
  */
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
-import { toast } from 'sonner'
 import { cn } from '@/lib/cn'
-import { copyPlain, copyWithAutoClear } from '@/lib/clipboard'
+import { copyValue } from '@/components/copyValue'
 import { Button, type ButtonProps } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
@@ -51,25 +47,10 @@ export function CopyButton({
   }, [])
 
   async function handleCopy(): Promise<void> {
-    const result = secret
-      ? await copyWithAutoClear(value, clearAfterSeconds)
-      : { ok: await copyPlain(value), willAutoClear: false }
-
-    if (!result.ok) {
-      toast.error('Could not copy', { description: result.error })
-      return
-    }
+    if (!(await copyValue({ value, secret, label, clearAfterSeconds }))) return
 
     setCopied(true)
     onCopied?.()
-
-    // Deliberately does not echo the value: toasts can be captured by
-    // screen recorders and notification history.
-    toast.success(`${label} copied`, {
-      description: result.willAutoClear
-        ? `Clipboard clears in ${clearAfterSeconds}s`
-        : undefined,
-    })
 
     if (timerRef.current !== null) clearTimeout(timerRef.current)
     timerRef.current = setTimeout(() => setCopied(false), 1600)
