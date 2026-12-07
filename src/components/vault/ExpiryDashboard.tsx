@@ -7,7 +7,7 @@
  */
 import { useMemo, useState } from 'react'
 import { CalendarClock, Inbox } from 'lucide-react'
-import { formatExpiryBadge, type ExpiryEntry, type ExpirySummary } from '@/storage/expiry'
+import { type ExpiryEntry, type ExpirySummary } from '@/storage/expiry'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ExpiryBadge } from '@/components/ExpiryBadge'
@@ -133,5 +133,3 @@ function ExpiryRow({
     </li>
   )
 }
-
-export { formatExpiryBadge }

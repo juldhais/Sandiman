@@ -61,7 +61,7 @@ public/                 PWA manifest, icons, service worker (sw.js)
 ## Validation
 - Typecheck: `npm run typecheck` (`tsc -b`)
 - Build: `npm run build` (`tsc -b && vite build`)
-- Lint: `npm run lint` (oxlint; 7 known warnings, see `docs/ISSUES.md`)
+- Lint: `npm run lint` (oxlint; must report 0 warnings)
 - Dev server: `npm run dev` (port 5173)
 - Tests: see `docs/TESTS.md`
 - Run typecheck, tests and build before declaring work done.

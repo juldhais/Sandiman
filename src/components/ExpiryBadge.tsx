@@ -6,12 +6,10 @@
  */
 import { AlertTriangle, CalendarClock, CheckCircle2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import type { VariantProps } from 'class-variance-authority'
-import { badgeVariants } from '@/components/ui/badge'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { formatExpiryBadge, type ExpiryEntry, type ExpiryStatus } from '@/storage/expiry'
 
-const VARIANT_BY_STATUS: Record<ExpiryStatus, VariantProps<typeof badgeVariants>['variant']> = {
+const VARIANT_BY_STATUS: Record<ExpiryStatus, React.ComponentProps<typeof Badge>['variant']> = {
   expired: 'destructive',
   critical: 'destructive',
   warning: 'warning',

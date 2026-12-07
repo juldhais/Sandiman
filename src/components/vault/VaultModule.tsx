@@ -98,9 +98,10 @@ export function VaultModule({
   }, [view, items, expiriesByItem, activeTags, recentItemIds])
   const selected = useMemo(() => items.find((item) => item.id === selectedId) ?? null, [items, selectedId])
 
-  useEffect(() => {
-    if (selectedId && !scopedItems.some((item) => item.id === selectedId)) setSelectedId(null)
-  }, [scopedItems, selectedId])
+  // Drop a selection that left the current scope (view change, delete, tag
+  // filter). Adjusted during render rather than in an effect, so no frame
+  // renders the detail of an item that is no longer listed.
+  if (selectedId && !scopedItems.some((item) => item.id === selectedId)) setSelectedId(null)
 
   useEffect(() => {
     if (!createRequest || handledCreateToken.current === createRequest.token) return

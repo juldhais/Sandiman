@@ -6,7 +6,7 @@
  * There is no recovery path, which is why the form asks for the current
  * password and confirms the new one twice.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { AlertTriangle, Download, FileUp, Loader2, Lock, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -72,9 +72,10 @@ export function SettingsPanel({
   const [csvError, setCsvError] = useState<string | null>(null)
   const [importingCsv, setImportingCsv] = useState(false)
 
-  // Clear password fields whenever the panel closes.
-  useEffect(() => {
-    if (!open) {
+  // Clear password fields whenever the panel closes. Every close goes through
+  // this handler (overlay, Escape, close button); the parent only ever opens it.
+  function handleOpenChange(nextOpen: boolean): void {
+    if (!nextOpen) {
       setCurrent('')
       setNext('')
       setConfirm('')
@@ -87,7 +88,8 @@ export function SettingsPanel({
       setCsvError(null)
       if (csvInput.current) csvInput.current.value = ''
     }
-  }, [open])
+    onOpenChange(nextOpen)
+  }
 
   const strength = estimateStrength(next)
   const canChange =
@@ -213,7 +215,7 @@ export function SettingsPanel({
   }
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent
         side="right"
         // Prevent the first input from opening the virtual keyboard on mobile.
@@ -573,7 +575,7 @@ export function SettingsPanel({
         </div>
 
         <SheetFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => handleOpenChange(false)}>
             Close
           </Button>
         </SheetFooter>

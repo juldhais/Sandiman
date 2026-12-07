@@ -4,7 +4,7 @@
  * Reveal state is local and resets whenever the value changes, so switching
  * between items cannot leave a previously viewed secret exposed.
  */
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { cn } from '@/lib/cn'
@@ -35,11 +35,14 @@ export function PasswordInput({
   ...props
 }: PasswordInputProps) {
   const [revealed, setRevealed] = useState(defaultRevealed)
+  const [revealFor, setRevealFor] = useState({ value, defaultRevealed })
 
-  // Reset on value change so a reveal never carries across entries.
-  useEffect(() => {
+  // Reset on value change so a reveal never carries across entries. Done
+  // during render, before paint, so the new value is never shown unmasked.
+  if (revealFor.value !== value || revealFor.defaultRevealed !== defaultRevealed) {
+    setRevealFor({ value, defaultRevealed })
     setRevealed(defaultRevealed)
-  }, [value, defaultRevealed])
+  }
 
   const masked = forceMasked || !(controlledRevealed ?? revealed)
 

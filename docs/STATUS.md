@@ -10,6 +10,7 @@ Current effort: UI/UX improvements (`docs/plans/ui-ux-improvements.md`) on branc
 | 3 | Favourites (synced) and session-only recents | Done |
 | 4 | Command palette and keyboard shortcuts | Done |
 | – | Follow-ups: list search ignores hidden values; Geist fonts | Done |
+| – | Fix open issues #1 (npm audit) and #2 (lint warnings) | Done |
 | – | Pull request and merge to `main` | Not started |
 
 ## Known issues
