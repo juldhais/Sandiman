@@ -1,40 +1,31 @@
-# AGENTS.md
+# Sandiman
 
-Guidance for agents working in this repository.
+A zero-knowledge password manager that runs entirely in the browser (Vite, React
+19, TypeScript). No backend, no account. The zero-knowledge property is the
+product: changes that weaken it are not acceptable, whatever they make easier.
 
-## What Sandiman is
+# Principles
+1. Do not assume. Ask if unclear.
+2. Touch only files in scope.
+3. Keep code simple and minimal. Follow the nearest existing code; reuse before adding.
+4. Never claim a build or test passed unless it was run.
+5. Never log secrets or persist the master key, sync password, or storage
+   account key in plaintext. Make no third-party requests at runtime.
 
-A zero-knowledge password manager that runs entirely in the browser. No backend,
-no account. The zero-knowledge property is the product: changes that weaken it
-are not acceptable, whatever they make easier.
+# Workflow
+1. Read the docs below that apply, then the code next to the change.
+2. Make the smallest change that satisfies the request.
+3. Validate with the commands in `docs/CODE.md` and the rules in `docs/TESTS.md`.
+4. Update `docs/STATUS.md` when a tracked area changes state.
+5. Do not commit unless asked. Never commit secrets.
 
-## Commands
-
-```bash
-npm run dev         # dev server on :5173
-npm run build       # tsc -b && vite build
-npm run typecheck   # tsc -b
-npm test            # vitest run
-npm run lint        # oxlint
-```
-
-Run `typecheck`, `test`, and `build` before declaring work done.
-
-## Rules of thumb
-
-- Never log secrets or persist the master key, sync password, or storage account
-  key in plaintext.
-- Keep domain rules in pure modules; components render and orchestrate them.
-- Validate decrypted or external data with the Zod schemas.
-- Comments explain *why*. Several decisions here are load-bearing.
-
-## Reference docs
-
-Read the relevant doc before changing that area:
-
-- [docs/architecture.md](docs/architecture.md): source layout, layer rules, `@/*` alias
-- [docs/conventions.md](docs/conventions.md): TypeScript settings, imports, code style
-- [docs/storage.md](docs/storage.md): IndexedDB schema, encryption layout, write rules
-- [docs/features.md](docs/features.md): product features and behavior
-- [docs/sync.md](docs/sync.md): GitHub sync layout, auth, and concurrency
-- [docs/testing.md](docs/testing.md): test suite, required test setup
+# References
+- `docs/CODE.md`: code standard, structure, layer rules, validation
+- `docs/TESTS.md`: testing standard, levels, commands
+- `docs/DESIGN.md`: UI design standard
+- `docs/STATUS.md`: development progress
+- `docs/ISSUES.md`: issue tracker (open and done issues)
+- `docs/storage.md`: IndexedDB schema, encryption layout, write rules
+- `docs/sync.md`: GitHub sync layout, auth, concurrency
+- `docs/features.md`: product features and behaviour
+- `docs/plans/`: implementation plans (`/xplan`, `/xstart`)
