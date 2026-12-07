@@ -6,7 +6,9 @@
   writes. There is no backend, account, or password recovery service.
 - **Items and templates:** Built-in and user-managed templates support typed
   fields, custom fields, tags, notes, and soft deletion/restoration. Items can be
-  searched locally and have their fields reordered. Template edits preserve
+  searched locally (title, tags and visible field values; masked fields,
+  password-labelled fields and item notes are never searched) and have their
+  fields reordered. Template edits preserve
   values for removed fields as orphans rather than discarding them.
 - **Browsing:** Favourites (a starred flag on the item, synced like any edit),
   Recent (items opened or copied from this session; held in memory only and

@@ -6,8 +6,7 @@
  */
 import { useMemo } from 'react'
 import { AlertTriangle, Star } from 'lucide-react'
-import { resolveFields } from '@/storage/templateEngine'
-import { itemSubtitle } from '@/storage/itemFields'
+import { itemSubtitle, matchesItemQuery } from '@/storage/itemFields'
 import type { ExpiryEntry } from '@/storage/expiry'
 import type { VaultItem, VaultTemplate } from '@/storage/types'
 import { cn } from '@/lib/cn'
@@ -49,23 +48,6 @@ export interface ItemListProps {
   loading?: boolean
 }
 
-/**
- * Case-insensitive substring match across title, field values, notes, and tags.
- */
-function matchesQuery(item: VaultItem, template: VaultTemplate | null, query: string): boolean {
-  if (query.length === 0) return true
-  const needle = query.toLowerCase()
-
-  if (item.title.toLowerCase().includes(needle)) return true
-  if (item.notes.toLowerCase().includes(needle)) return true
-  if (item.tags.some((tag) => tag.toLowerCase().includes(needle))) return true
-
-  for (const field of resolveFields(item, template)) {
-    if (field.value.toLowerCase().includes(needle)) return true
-  }
-  return false
-}
-
 export function ItemList({
   items,
   templates,
@@ -92,7 +74,7 @@ export function ItemList({
   const visible = useMemo(
     () => {
       const matching = items.filter((item) =>
-        matchesQuery(item, item.templateId ? (templateById.get(item.templateId) ?? null) : null, search),
+        matchesItemQuery(item, item.templateId ? (templateById.get(item.templateId) ?? null) : null, search),
       )
       return preserveOrder
         ? matching

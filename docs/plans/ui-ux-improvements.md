@@ -179,8 +179,9 @@ Phase 4 notes:
   from `lg`), not just mobile, so the palette is easy to find.
 - Delete also works with Mod+Backspace, for Mac keyboards without a Delete
   key.
-- Unchanged and worth a later look: the existing item-list search (not the
-  palette) still matches masked field values.
+- Follow-up done the same day: the item-list search no longer matches hidden
+  values (masked fields, password-labelled fields, item notes). It now uses
+  `matchesItemQuery` in `src/storage/itemFields.ts`, with tests.
 
 ## Validation
 - After each phase: `npm run typecheck`, `npm test`, `npm run build`,

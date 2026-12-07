@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createBuiltinTemplates } from '@/storage/builtins'
-import { findCopyTarget, isSensitiveField, itemSubtitle } from '@/storage/itemFields'
+import { findCopyTarget, isSensitiveField, itemSubtitle, matchesItemQuery } from '@/storage/itemFields'
 import type { VaultItem, VaultTemplate } from '@/storage/types'
 
 const templates = createBuiltinTemplates()
@@ -72,5 +72,36 @@ describe('findCopyTarget', () => {
       customFields: [{ id: 'c1', label: 'Email', type: 'text', required: false, copyable: true, value: 'a@b.c' }],
     })
     expect(findCopyTarget(entry, null, 'username')?.value).toBe('a@b.c')
+  })
+})
+
+describe('matchesItemQuery', () => {
+  const entry = item({ username: 'alice', password: 'hunter2', url: 'example.com' }, login.id, {
+    title: 'GitHub',
+    tags: ['work'],
+    notes: 'recovery code 7741',
+    customFields: [
+      { id: 'c1', label: 'PIN', type: 'masked', required: false, copyable: true, value: '0042' },
+      { id: 'c2', label: 'Password', type: 'text', required: false, copyable: true, value: 'plain-secret' },
+      { id: 'c3', label: 'Region', type: 'text', required: false, copyable: false, value: 'eu-west' },
+    ],
+  })
+
+  it('matches title, tags and visible field values, ignoring case', () => {
+    expect(matchesItemQuery(entry, login, 'github')).toBe(true)
+    expect(matchesItemQuery(entry, login, 'WORK')).toBe(true)
+    expect(matchesItemQuery(entry, login, 'alice')).toBe(true)
+    expect(matchesItemQuery(entry, login, 'example')).toBe(true)
+    expect(matchesItemQuery(entry, login, 'eu-west')).toBe(true)
+  })
+
+  it('never matches hidden values', () => {
+    for (const hidden of ['hunter2', '0042', 'plain-secret', '7741']) {
+      expect(matchesItemQuery(entry, login, hidden)).toBe(false)
+    }
+  })
+
+  it('matches everything for a blank query', () => {
+    expect(matchesItemQuery(entry, login, '   ')).toBe(true)
   })
 })

@@ -73,3 +73,23 @@ export function findCopyTarget(
   if (!field) return null
   return { label: field.def.label, value: field.value, secret: field.def.type === 'masked' }
 }
+
+/**
+ * Item-list search: a case-insensitive substring match on the title, tags and
+ * non-sensitive field values.
+ *
+ * Hidden values (masked fields, note fields, password-labelled fields and the
+ * item's notes) are deliberately not searched. They stay hidden until revealed
+ * in the detail view, and matching on them would let anyone at the screen
+ * confirm a guessed password by watching which item the list narrows to.
+ */
+export function matchesItemQuery(item: VaultItem, template: VaultTemplate | null, query: string): boolean {
+  const needle = query.trim().toLowerCase()
+  if (needle.length === 0) return true
+
+  if (item.title.toLowerCase().includes(needle)) return true
+  if (item.tags.some((tag) => tag.toLowerCase().includes(needle))) return true
+  return resolveFields(item, template).some(
+    (field) => !isSensitiveField(field.def) && field.value.toLowerCase().includes(needle),
+  )
+}
