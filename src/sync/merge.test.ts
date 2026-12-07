@@ -122,14 +122,27 @@ describe('mergeItems', () => {
     expect(value[0]!.deleted).toBe(true)
   })
 
-  it('drops a record tombstoned on both sides', () => {
+  it('keeps the newer tombstone when both sides deleted a record', () => {
     const local = [item('a', 100, true)]
     const remote = [item('a', 300, true)]
 
     const { value, counts } = mergeItems(local, remote)
 
-    expect(value).toHaveLength(0)
-    expect(counts.dropped).toBe(1)
+    // Dropping it would let a stale third device re-upload the live record.
+    expect(value).toHaveLength(1)
+    expect(value[0]!.deleted).toBe(true)
+    expect(value[0]!.updatedAt).toBe(300)
+    expect(counts.received).toBe(1)
+  })
+
+  it('does not let a stale third device resurrect a doubly-deleted record', () => {
+    // A and B both hold the tombstone; the merged result is what GitHub keeps.
+    const github = mergeItems([item('a', 300, true)], [item('a', 300, true)]).value
+    // Device C still has the live record from before the delete.
+    const { value } = mergeItems([item('a', 100)], github)
+
+    expect(value).toHaveLength(1)
+    expect(value[0]!.deleted).toBe(true)
   })
 })
 
@@ -162,16 +175,45 @@ describe('mergePayloads', () => {
     expect(result.diverged).toBe(true)
   })
 
-  it('takes settings wholesale from the newer payload', () => {
+  it('takes settings wholesale from the side that edited them last', () => {
     const local = payload([], [], 100)
     const remote = payload([], [], 200)
     remote.settings.autoLockMinutes = 15
+    remote.settings.settingsUpdatedAt = 50
 
     const result = mergePayloads(local, remote)
 
     // Per-key merging would produce a combination neither device chose.
     expect(result.payload.settings.autoLockMinutes).toBe(15)
     expect(result.remoteWasNewer).toBe(true)
+  })
+
+  it('pulls remote settings even though the local payload was stamped later', () => {
+    // Every sync stamps the local payload with the current time, so the
+    // payload timestamp must not decide whose settings win.
+    const local = payload([], [], Date.now())
+    local.settings.settingsUpdatedAt = 100
+    const remote = payload([], [], 200)
+    remote.settings.autoLockMinutes = 15
+    remote.settings.settingsUpdatedAt = 150
+
+    const result = mergePayloads(local, remote)
+
+    expect(result.payload.settings.autoLockMinutes).toBe(15)
+  })
+
+  it('keeps local settings that were edited more recently', () => {
+    const local = payload([], [], 100)
+    local.settings.autoLockMinutes = 20
+    local.settings.settingsUpdatedAt = 300
+    const remote = payload([], [], 200)
+    remote.settings.autoLockMinutes = 15
+    remote.settings.settingsUpdatedAt = 150
+
+    const result = mergePayloads(local, remote)
+
+    expect(result.payload.settings.autoLockMinutes).toBe(20)
+    expect(result.remoteWasNewer).toBe(false)
   })
 
   it('reports no divergence when both sides match', () => {

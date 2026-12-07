@@ -97,6 +97,7 @@ export function SettingsPanel({
     if (!canChange) return
     setChanging(true)
     setChangeError(null)
+    let rotatedRemote = false
     try {
       if (!(await verifyMasterPassword(current))) {
         throw new WrongPasswordError()
@@ -104,7 +105,10 @@ export function SettingsPanel({
       // Keep local and GitHub ciphertext on the same KDF so sync can use the
       // already-unlocked vault key without retaining the password.
       const newKdf = createKdfParams()
-      const rotatedRemote = await rotateSyncPassword(syncConfig, current, next, newKdf)
+      // GitHub first, local second. If the local re-key then fails, retrying
+      // with the same passwords finishes the job: rotateSyncPassword also
+      // accepts a GitHub copy that already uses the new password.
+      rotatedRemote = await rotateSyncPassword(syncConfig, current, next, newKdf)
       await changeMasterPassword(current, next, newKdf)
       toast.success('Master password changed', {
         description: rotatedRemote
@@ -118,12 +122,15 @@ export function SettingsPanel({
       // must be re-locked and re-unlocked with the new password.
       lock()
     } catch (cause) {
+      const message = cause instanceof WrongPasswordError
+        ? 'The current master password is incorrect'
+        : cause instanceof Error
+          ? cause.message
+          : 'Could not change the password'
       setChangeError(
-        cause instanceof WrongPasswordError
-          ? 'The current master password is incorrect'
-          : cause instanceof Error
-            ? cause.message
-            : 'Could not change the password',
+        rotatedRemote
+          ? `${message}. The GitHub copy already uses the new password; retry with the same current and new passwords to finish.`
+          : message,
       )
     } finally {
       setChanging(false)

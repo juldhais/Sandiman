@@ -92,10 +92,13 @@ export function Onboarding() {
         </header>
 
         <form onSubmit={handleSubmit} className="bg-card space-y-4 rounded-xl border p-6 shadow-sm">
+          {/* Same login-form hint as the Unlock screen, to keep card autofill away. */}
+          <input type="text" name="username" autoComplete="username" value="Sandiman vault" readOnly hidden />
           <div className="space-y-2">
             <Label htmlFor="master-password">Master password</Label>
             <PasswordInput
               id="master-password"
+              name="new-password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               autoComplete="new-password"
@@ -127,6 +130,7 @@ export function Onboarding() {
             <Label htmlFor="confirm-password">Confirm master password</Label>
             <PasswordInput
               id="confirm-password"
+              name="confirm-password"
               value={confirm}
               onChange={(event) => setConfirm(event.target.value)}
               autoComplete="new-password"

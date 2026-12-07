@@ -9,9 +9,8 @@ import { Loader2, Menu, Plus, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { useVaultStore } from '@/state/vaultStore'
 import { SyncError, readRemoteSyncKdf, runSync } from '@/sync/syncEngine'
-import { changeMasterPassword } from '@/storage/vaultService'
+import { changeMasterPassword, WrongPasswordError } from '@/storage/vaultService'
 import { isSyncConfigured } from '@/sync/types'
-import { VAULT_PAYLOAD_VERSION } from '@/storage/types'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
@@ -133,19 +132,9 @@ export function Workspace() {
     if (syncing || !isSyncConfigured(syncConfig)) return false
     setSyncing(true)
     try {
-      const currentState = useVaultStore.getState()
       const result = await runSync({
         config: syncConfig,
-        payload: {
-          version: VAULT_PAYLOAD_VERSION,
-          items: [...currentState.items, ...currentState.deletedItems],
-          notes: [...currentState.notes, ...currentState.deletedNotes],
-          noteFolders: [...currentState.noteFolders, ...currentState.deletedNoteFolders],
-          templates: currentState.templates,
-          settings: currentState.settings,
-          updatedAt: Date.now(),
-          sync: { config: syncConfig },
-        },
+        payload: useVaultStore.getState().syncPayload(),
       })
 
       await applyMergedPayload({
@@ -154,6 +143,8 @@ export function Workspace() {
         noteFolders: result.mergedFolders,
         sync: { config: syncConfig },
       })
+      // Locked while the sync ran: the result was discarded, so say nothing.
+      if (useVaultStore.getState().screen !== 'vault') return false
       await updateSettings({ lastSyncAt: result.outcome.completedAt })
 
       const { outcome, initialUpload } = result
@@ -188,7 +179,18 @@ export function Workspace() {
       // Re-key this vault to the GitHub salt with the same password. The session
       // key then no longer matches the stored envelope, so lock and let the user
       // unlock again before syncing.
-      await changeMasterPassword(password, password, remoteKdf)
+      try {
+        await changeMasterPassword(password, password, remoteKdf)
+      } catch (cause) {
+        // The password opens GitHub but not this vault: the two are on
+        // different passwords, typically after an interrupted password change.
+        if (cause instanceof WrongPasswordError) {
+          throw new Error(
+            'That password opens the GitHub copy but not this vault. If you recently changed the master password, finish it in Settings by changing it again from the old password to the new one.',
+          )
+        }
+        throw cause
+      }
     }
     setSyncPasswordOpen(false)
     lock()

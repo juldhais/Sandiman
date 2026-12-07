@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_GENERATOR_OPTIONS,
+  MAX_LENGTH,
   checkOptions,
   estimateStrength,
   generatePassword,
@@ -13,6 +14,17 @@ function options(overrides: Partial<GeneratorOptions> = {}): GeneratorOptions {
 }
 
 describe('generatePassword', () => {
+  it('generates passwords longer than 256 characters without hanging', () => {
+    // randomInt used to reject every byte for ranges above 256 and spin forever.
+    expect(generatePassword(options({ length: 300 }))).toHaveLength(300)
+    expect(generatePassword(options({ length: MAX_LENGTH }))).toHaveLength(MAX_LENGTH)
+  })
+
+  it('rejects lengths above the maximum', () => {
+    expect(checkOptions(options({ length: MAX_LENGTH + 1 })).error).toBe('length-too-long')
+    expect(() => generatePassword(options({ length: MAX_LENGTH + 1 }))).toThrow()
+  })
+
   it('defaults to 16 characters', () => {
     expect(DEFAULT_GENERATOR_OPTIONS.length).toBe(16)
   })

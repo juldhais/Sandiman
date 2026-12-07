@@ -93,9 +93,19 @@ export const DEFAULT_GENERATOR_OPTIONS: GeneratorOptions = {
 export const MIN_LENGTH = 4
 /** The slider stops at 64; longer lengths can be typed in the generator. */
 export const MAX_SLIDER_LENGTH = 64
+/**
+ * Upper bound for typed lengths. Far beyond any site's limit, and it keeps a
+ * mistyped huge number from allocating and shuffling millions of characters.
+ */
+export const MAX_LENGTH = 1024
 
 /** Why a configuration cannot produce a password. */
-export type GeneratorError = 'no-character-sets' | 'length-too-short' | 'invalid-length' | null
+export type GeneratorError =
+  | 'no-character-sets'
+  | 'length-too-short'
+  | 'length-too-long'
+  | 'invalid-length'
+  | null
 
 export interface GeneratorCheck {
   error: GeneratorError
@@ -115,6 +125,9 @@ export function checkOptions(options: GeneratorOptions): GeneratorCheck {
   }
   if (options.length < minimumLength) {
     return { error: 'length-too-short', minimumLength }
+  }
+  if (options.length > MAX_LENGTH) {
+    return { error: 'length-too-long', minimumLength }
   }
   return { error: null, minimumLength }
 }
@@ -168,6 +181,9 @@ export function generatePassword(options: GeneratorOptions): string {
   }
   if (error === 'length-too-short') {
     throw new Error(`Length must be at least ${minimumLength} to include every character set`)
+  }
+  if (error === 'length-too-long') {
+    throw new Error(`Length must be at most ${MAX_LENGTH}`)
   }
   if (error === 'invalid-length') {
     throw new Error('Length must be a whole number')

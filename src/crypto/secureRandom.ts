@@ -31,6 +31,10 @@ export function randomInt(max: number): number {
     throw new RangeError(`randomInt requires a positive integer, received ${max}`)
   }
   if (max === 1) return 0
+  // A single byte cannot cover more than 256 outcomes: the rejection limit
+  // below would be 0 and the loop would never return. Wider ranges (long
+  // password shuffles, for one) draw 32-bit words instead.
+  if (max > 256) return randomWideInt(max)
 
   // Bytes at or above this bound would make the range uneven, so they are
   // discarded and redrawn rather than folded in.
@@ -40,6 +44,21 @@ export function randomInt(max: number): number {
     if (poolOffset >= pool.length) refill()
     const byte = pool[poolOffset++]
     if (byte < limit) return byte % max
+  }
+}
+
+const UINT32_RANGE = 2 ** 32
+
+/** Uniform integer in [0, max) for 256 < max <= 2^32, by 32-bit rejection. */
+function randomWideInt(max: number): number {
+  if (max > UINT32_RANGE) {
+    throw new RangeError(`randomInt supports at most 2^32 outcomes, received ${max}`)
+  }
+  const limit = Math.floor(UINT32_RANGE / max) * max
+  const word = new Uint32Array(1)
+  for (;;) {
+    crypto.getRandomValues(word)
+    if (word[0]! < limit) return word[0]! % max
   }
 }
 

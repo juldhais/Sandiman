@@ -12,6 +12,7 @@ import { cn } from '@/lib/cn'
 import { copyWithAutoClear } from '@/lib/clipboard'
 import {
   DEFAULT_GENERATOR_OPTIONS,
+  MAX_LENGTH,
   MAX_SLIDER_LENGTH,
   MIN_LENGTH,
   checkOptions,
@@ -165,6 +166,7 @@ export function PasswordGenerator({
             type="number"
             inputMode="numeric"
             min={MIN_LENGTH}
+            max={MAX_LENGTH}
             step={1}
             value={lengthText}
             onChange={(event) => {
@@ -175,7 +177,7 @@ export function PasswordGenerator({
             onBlur={() => {
               const parsed = Number(lengthText)
               const nextLength = Number.isFinite(parsed)
-                ? Math.max(MIN_LENGTH, Math.trunc(parsed))
+                ? Math.min(MAX_LENGTH, Math.max(MIN_LENGTH, Math.trunc(parsed)))
                 : MIN_LENGTH
               setLengthText(String(nextLength))
               if (nextLength !== options.length) update({ length: nextLength })
@@ -198,7 +200,7 @@ export function PasswordGenerator({
           aria-label="Password length slider"
         />
         <p className="text-muted-foreground text-xs">
-          Use the slider up to {MAX_SLIDER_LENGTH}, or type a longer length.
+          Use the slider up to {MAX_SLIDER_LENGTH}, or type a length up to {MAX_LENGTH}.
         </p>
       </div>
 
@@ -221,7 +223,9 @@ export function PasswordGenerator({
             ? 'Enable at least one character set.'
             : check.error === 'invalid-length'
               ? 'Length must be a whole number.'
-              : `Length must be at least ${check.minimumLength} characters.`}
+              : check.error === 'length-too-long'
+                ? `Length must be at most ${MAX_LENGTH} characters.`
+                : `Length must be at least ${check.minimumLength} characters.`}
         </p>
       ) : null}
 

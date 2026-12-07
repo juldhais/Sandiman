@@ -13,11 +13,12 @@
 import { create } from 'zustand'
 import type { KdfParams } from '@/crypto/envelope'
 import { DecryptError } from '@/crypto/aes'
-import { cancelPendingClear } from '@/lib/clipboard'
+import { clearPendingSecret } from '@/lib/clipboard'
 import { newId } from '@/lib/id'
 import { createBuiltinTemplates, isBuiltinTemplateId, LEGACY_NOTE_TEMPLATE_ID } from '@/storage/builtins'
-import { validateFolderPlacement, validateFolderTree } from '@/storage/noteFolders'
+import { recoverNoteFolderId, validateFolderPlacement, validateFolderTree } from '@/storage/noteFolders'
 import { clearSyncSessionKey, setSyncSessionKey } from '@/sync/syncEngine'
+import { mergeItems, mergeNoteFolders, mergeNotes, mergeSettings, mergeTemplates } from '@/sync/merge'
 import {
   removeItemFields,
   resolveFields,
@@ -127,8 +128,14 @@ export interface VaultStore {
   updateSettings: (changes: Partial<VaultSettings>) => Promise<void>
   updateSyncConfig: (changes: Partial<GitHubSyncConfig>) => Promise<void>
 
-  /** Replaces the whole payload, used by the sync merge. */
+  /**
+   * Adopts a sync result. The result is merged again with the current state,
+   * so edits made while the sync was in flight are kept, and it is ignored
+   * entirely if the vault was locked meanwhile.
+   */
   applyMergedPayload: (payload: VaultPayload) => Promise<void>
+  /** Snapshot of the unlocked vault, tombstones included, for a sync run. */
+  syncPayload: () => VaultPayload
   clearError: () => void
 }
 
@@ -152,7 +159,7 @@ function clearSession(): void {
   masterKey = null
   masterKdf = null
   clearSyncSessionKey()
-  cancelPendingClear()
+  clearPendingSecret()
   persistedItems = new Map()
   persistedNotes = new Map()
   persistedHeaderSignature = ''
@@ -677,7 +684,18 @@ export const useVaultStore = create<VaultStore>()((set, get) => {
     },
 
     async updateSettings(changes) {
-      set((state) => ({ settings: { ...state.settings, ...changes } }))
+      // Sync bookkeeping is not a user edit; only real setting changes advance
+      // the timestamp the sync merge uses to pick the newer settings.
+      const userEdit = Object.keys(changes).some(
+        (key) => key !== 'lastSyncAt' && key !== 'settingsUpdatedAt',
+      )
+      set((state) => ({
+        settings: {
+          ...state.settings,
+          ...changes,
+          ...(userEdit ? { settingsUpdatedAt: Date.now() } : {}),
+        },
+      }))
       await persist()
     },
 
@@ -687,8 +705,49 @@ export const useVaultStore = create<VaultStore>()((set, get) => {
     },
 
     async applyMergedPayload(payload) {
-      adoptPayload(payload)
+      // Locked while the sync ran: adopting would put decrypted records back
+      // on screen with no key behind them.
+      if (!hasSession()) return
+
+      // The sync merged a snapshot taken before its network round trips.
+      // Merging that result with the current state by the same per-record
+      // rules keeps anything edited meanwhile, which carries a newer timestamp.
+      const current = toPayload(get())
+      const items = mergeItems(current.items, payload.items).value
+      const templates = mergeTemplates(current.templates, payload.templates).value
+      let noteFolders = mergeNoteFolders(current.noteFolders ?? [], payload.noteFolders ?? []).value
+      try {
+        validateFolderTree(noteFolders)
+      } catch {
+        // A folder move made during the sync conflicts with the synced tree.
+        // The synced tree was validated, so prefer it over an invalid one.
+        noteFolders = payload.noteFolders ?? []
+      }
+      // Every note must point at an active folder, or the next unlock reports
+      // the vault as damaged.
+      const notes = mergeNotes(current.notes ?? [], payload.notes ?? []).value.map((note) => {
+        const folderId = recoverNoteFolderId(note.folderId, noteFolders)
+        return folderId === (note.folderId ?? null)
+          ? note
+          : { ...note, folderId, updatedAt: Math.max(Date.now(), note.updatedAt + 1) }
+      })
+      const { settings } = mergeSettings(current.settings, payload.settings)
+
+      adoptPayload({
+        ...payload,
+        items,
+        templates,
+        notes,
+        noteFolders,
+        settings: { ...settings, lastSyncAt: current.settings.lastSyncAt },
+        // The sync config may have been edited during the run; keep the current one.
+        sync: current.sync,
+      })
       await persist()
+    },
+
+    syncPayload() {
+      return toPayload(get())
     },
 
     clearError() {

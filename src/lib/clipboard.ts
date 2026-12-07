@@ -22,12 +22,24 @@ const CLEAR_SENTINEL = ''
 let activeTimer: ReturnType<typeof setTimeout> | null = null
 let lastCopy: { value: string; timer: ReturnType<typeof setTimeout> } | null = null
 
-/** Cancels any pending auto-clear. Exposed for lock and for tests. */
+/** Cancels any pending auto-clear without touching the clipboard. */
 export function cancelPendingClear(): void {
   if (lastCopy) {
     clearTimeout(lastCopy.timer)
     lastCopy = null
   }
+  activeTimer = null
+}
+
+/**
+ * Clears a copied secret now instead of waiting for its timer. Used on lock:
+ * merely cancelling the timer would leave the secret in the clipboard
+ * indefinitely, outliving the session that copied it.
+ */
+export function clearPendingSecret(): void {
+  if (!lastCopy) return
+  cancelPendingClear()
+  void clearClipboard()
 }
 
 /**

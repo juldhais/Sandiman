@@ -51,10 +51,18 @@ export function Unlock() {
         </header>
 
         <form onSubmit={handleSubmit} className="bg-card space-y-4 rounded-xl border p-6 shadow-sm">
+          {/*
+            Without a username field and a field name, browsers cannot classify
+            this as a sign-in form, and the label "Master password" matches their
+            Mastercard heuristics, so they offer saved credit cards. The hidden
+            username field (Chromium's recommended pattern) makes it read as a login.
+          */}
+          <input type="text" name="username" autoComplete="username" value="Sandiman vault" readOnly hidden />
           <div className="space-y-2">
             <Label htmlFor="unlock-password">Master password</Label>
             <PasswordInput
               id="unlock-password"
+              name="password"
               value={password}
               onChange={(event) => {
                 setPassword(event.target.value)

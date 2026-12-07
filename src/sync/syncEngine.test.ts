@@ -17,7 +17,7 @@ vi.mock('@/crypto/kdf', () => ({
     iterations: 10,
     salt: 'AAAAAAAAAAAAAAAAAAAAAA==',
   }),
-  deriveKey: async (password: string, kdf: { iterations: number; salt: string }) => {
+  deriveKey: vi.fn(async (password: string, kdf: { iterations: number; salt: string }) => {
     const material = await crypto.subtle.importKey(
       'raw',
       new TextEncoder().encode(password),
@@ -38,7 +38,7 @@ vi.mock('@/crypto/kdf', () => ({
       ['encrypt', 'decrypt'],
     )
     return { key, elapsedMs: 0 }
-  },
+  }),
 }))
 
 const token = 'github_pat_test-token'
@@ -341,7 +341,7 @@ describe('GitHub sync encryption and merge', () => {
     expect(putNoteFile).not.toHaveBeenCalled()
   })
 
-  it('deletes a remote note file only after both sides have its tombstone', async () => {
+  it('keeps a remote note tombstone after both sides have it', async () => {
     const deletedNote: VaultNote = {
       id: '123e4567-e89b-12d3-a456-426614174000',
       title: 'Deleted note',
@@ -367,8 +367,9 @@ describe('GitHub sync encryption and merge', () => {
       payload: { ...payload, notes: [deletedNote] },
     })
 
-    expect(result.mergedNotes).toEqual([])
-    expect(deleteNoteFile).toHaveBeenCalledWith(`notes/${deletedNote.id}.json`, 'deleted-sha')
+    // Removing the file would let a stale third device re-upload the note.
+    expect(result.mergedNotes).toMatchObject([{ id: deletedNote.id, deleted: true }])
+    expect(deleteNoteFile).not.toHaveBeenCalled()
   })
 
   it('re-encrypts individual note files when the GitHub password changes', async () => {
@@ -518,6 +519,60 @@ describe('GitHub sync encryption and merge', () => {
     const { deriveKey } = await import('@/crypto/kdf')
     const { key } = await deriveKey('new-password', rotated.kdf)
     await expect(decryptVault(rotated, key)).resolves.toMatchObject({ version: payload.version })
+  })
+
+  it('finishes a rotation whose GitHub copy already uses the new password', async () => {
+    // A previous attempt rotated GitHub, then the local re-key failed.
+    const rotatedEarlier = await sealForSync(payload, 'new-password', {
+      name: 'PBKDF2-SHA256',
+      iterations: 10,
+      salt: 'AAAAAAAAAAAAAAAAAAAAAA==',
+    })
+    getFile.mockResolvedValue({ content: JSON.stringify(rotatedEarlier), sha: 'remote-sha' })
+
+    await expect(rotateSyncPassword(config, 'master-password', 'new-password')).resolves.toBe(true)
+    expect(putFile).toHaveBeenCalledOnce()
+  })
+
+  it('derives each rotation key once instead of once per note file', async () => {
+    const kdf = { name: 'PBKDF2-SHA256' as const, iterations: 10, salt: 'AAAAAAAAAAAAAAAAAAAAAA==' }
+    const kdfModule = await import('@/crypto/kdf')
+    const { key } = await kdfModule.deriveKey('master-password', kdf)
+    const ids = [
+      '123e4567-e89b-12d3-a456-426614174001',
+      '123e4567-e89b-12d3-a456-426614174002',
+      '123e4567-e89b-12d3-a456-426614174003',
+    ]
+    const files = new Map<string, string>()
+    for (const id of ids) {
+      const note: VaultNote = { id, title: id, markdown: '', folderId: null, createdAt: 1, updatedAt: 1, deleted: false }
+      files.set(`notes/${id}.json`, JSON.stringify({ ...(await encryptRecord(note, key, `note:${id}`)), kdf }))
+    }
+    listNoteFiles.mockResolvedValue([...files.keys()].map((path) => ({ path, sha: `${path}-sha` })))
+    getNoteFile.mockImplementation(async (path) => ({ content: files.get(path)!, sha: `${path}-sha` }))
+    getFile.mockResolvedValue(await remoteFile(payload))
+    const derive = vi.mocked(kdfModule.deriveKey)
+    derive.mockClear()
+
+    await expect(rotateSyncPassword(config, 'master-password', 'new-password')).resolves.toBe(true)
+
+    expect(putNoteFile).toHaveBeenCalledTimes(3)
+    // One key for the current password and one for the new password.
+    expect(derive).toHaveBeenCalledTimes(2)
+  })
+
+  it('refuses to start a second sync while one is running', async () => {
+    let release!: (value: null) => void
+    getFile.mockReturnValue(new Promise((resolve) => { release = resolve }))
+
+    const first = runSync({ config, payload })
+    await expect(runSync({ config, payload })).rejects.toMatchObject({ kind: 'in-progress' })
+
+    release(null)
+    await expect(first).resolves.toMatchObject({ initialUpload: true })
+    // The guard is released once the run finishes.
+    getFile.mockResolvedValue(await remoteFile(payload))
+    await expect(runSync({ config, payload })).resolves.toBeDefined()
   })
 
   it('does not overwrite a remote file encrypted with an incompatible sync key', async () => {

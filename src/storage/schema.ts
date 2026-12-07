@@ -98,8 +98,9 @@ export const settingsSchema = z
     lockOnBlur: z.boolean().catch(DEFAULT_SETTINGS.lockOnBlur),
     expiryWarningDays: z.number().int().min(1).max(365).catch(DEFAULT_SETTINGS.expiryWarningDays),
     lastSyncAt: z.number().nullable().catch(null),
+    settingsUpdatedAt: z.number().int().min(0).catch(0),
   })
-  .catch(DEFAULT_SETTINGS)
+  .catch({ ...DEFAULT_SETTINGS, settingsUpdatedAt: 0 })
 
 export const githubSyncConfigSchema = z
   .object({

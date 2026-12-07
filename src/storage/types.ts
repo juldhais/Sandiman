@@ -125,6 +125,13 @@ export interface VaultSettings {
   /** Lead time for the expiry dashboard, in days. */
   expiryWarningDays: number
   lastSyncAt: number | null
+  /**
+   * Epoch millis of the last user edit to these settings. Sync picks the
+   * settings blob by this, not by the payload's `updatedAt`, which every sync
+   * stamps with the current time and so cannot say which device changed a
+   * setting last. Absent in older vaults, where it reads as 0.
+   */
+  settingsUpdatedAt?: number
 }
 
 export const DEFAULT_SETTINGS: VaultSettings = {
@@ -133,6 +140,7 @@ export const DEFAULT_SETTINGS: VaultSettings = {
   lockOnBlur: false,
   expiryWarningDays: 30,
   lastSyncAt: null,
+  settingsUpdatedAt: 0,
 }
 
 /**

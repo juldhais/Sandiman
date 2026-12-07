@@ -36,6 +36,7 @@ export type SyncFailureKind =
   | 'conflict'
   | 'branch-not-found'
   | 'file-too-large'
+  | 'in-progress'
   | 'unknown'
 
 export class SyncError extends Error {
@@ -90,14 +91,28 @@ export async function rotateSyncPassword(
     throw new SyncError('auth', 'This token can read the repository but cannot write its contents.')
   }
 
+  // One derivation per distinct KDF descriptor and password, shared by the
+  // main file, every note file, and the folder manifest. Deriving per file
+  // would cost a full PBKDF2 run (about a second) for each note.
+  const currentKeys = passwordKeyResolver(currentPassword)
+  const newKeys = passwordKeyResolver(newPassword)
+
   let file: RemoteFile | null
   let remotePayload: VaultPayload
   try {
     file = await handle.getFile()
     if (!file) return false
     const envelope = parseEnvelope(file.content)
-    const oldKey = await deriveSyncKey(currentPassword, envelope.kdf)
-    const parsed = safeParseVaultPayload(await decryptVault(envelope, oldKey))
+    // A previous attempt that wrote the main file has finished rotating
+    // GitHub, so the new password is accepted too. This keeps a retry after a
+    // failed local re-key from being locked out of its own GitHub copy.
+    const decrypted = await decryptWithFallback(
+      (key) => decryptVault(envelope, key),
+      envelope.kdf,
+      currentKeys,
+      newKeys,
+    )
+    const parsed = safeParseVaultPayload(decrypted.value)
     if (!parsed) throw new SyncError('corrupt-remote', 'The GitHub vault file is not a valid encrypted payload.')
     remotePayload = parsed
   } catch (cause) {
@@ -107,12 +122,13 @@ export async function rotateSyncPassword(
   // Keep the remote payload intact: local edits made since the last sync will
   // still merge normally, while every copy in this file becomes readable by
   // the new password.
-  const rotated = await sealForSync(remotePayload, newPassword, targetKdf)
+  const newKey = await newKeys(targetKdf)
+  const rotated = await encryptVault(toSyncPayload(remotePayload), newKey, targetKdf)
   const content = JSON.stringify(rotated)
   ensureSize(content)
   try {
-    await rotateRemoteNotes(handle, currentPassword, newPassword, rotated.kdf)
-    await rotateRemoteFolders(handle, currentPassword, newPassword, rotated.kdf)
+    await rotateRemoteNotes(handle, currentKeys, newKeys, rotated.kdf)
+    await rotateRemoteFolders(handle, currentKeys, newKeys, rotated.kdf)
     // Write the main vault last: it is the password-rotation commit point. If
     // a note/folder write fails, the main file still authenticates with the
     // old password and a retry can use the new password as the fallback.
@@ -177,6 +193,52 @@ async function deriveSyncKey(masterPassword: string, kdf: Envelope['kdf']): Prom
   return key
 }
 
+/** Resolves the decryption key for a KDF descriptor. */
+type KeyResolver = (kdf: Envelope['kdf']) => Promise<CryptoKey>
+
+function kdfId(kdf: Envelope['kdf']): string {
+  return `${kdf.name}:${kdf.iterations}:${kdf.salt}`
+}
+
+/**
+ * Derives keys from one password, memoised per KDF descriptor for the life of
+ * the resolver. Keyed by descriptor only, so the password is not copied into
+ * any map key.
+ */
+function passwordKeyResolver(password: string): KeyResolver {
+  const cache = new Map<string, Promise<CryptoKey>>()
+  return (kdf) => {
+    const id = kdfId(kdf)
+    let pending = cache.get(id)
+    if (!pending) {
+      pending = deriveSyncKey(password, kdf)
+      cache.set(id, pending)
+      pending.catch(() => cache.delete(id))
+    }
+    return pending
+  }
+}
+
+function isWrongPassword(cause: unknown): boolean {
+  return cause instanceof Error && 'reason' in cause &&
+    (cause as Error & { reason?: string }).reason === 'wrong-password'
+}
+
+/** Decrypts with the primary key, retrying with the fallback on a wrong password. */
+async function decryptWithFallback<T>(
+  decrypt: (key: CryptoKey) => Promise<T>,
+  kdf: Envelope['kdf'],
+  primary: KeyResolver,
+  fallback?: KeyResolver,
+): Promise<{ value: T; usedFallback: boolean }> {
+  try {
+    return { value: await decrypt(await primary(kdf)), usedFallback: false }
+  } catch (cause) {
+    if (!fallback || !isWrongPassword(cause)) throw cause
+    return { value: await decrypt(await fallback(kdf)), usedFallback: true }
+  }
+}
+
 async function getSyncKey(kdf: Envelope['kdf']): Promise<CryptoKey> {
   if (sessionSyncKey && sameKdf(sessionSyncKey.kdf, kdf)) return sessionSyncKey.key
   throw new SyncError(
@@ -239,36 +301,18 @@ interface RemoteFoldersRecord {
 
 async function readRemoteFolders(
   handle: GitHubHandle,
-  currentPassword?: string,
-  fallbackPassword?: string,
+  primary: KeyResolver = getSyncKey,
+  fallback?: KeyResolver,
 ): Promise<RemoteFoldersRecord | null> {
   const file = await handle.getNoteFoldersFile()
   if (!file) return null
   const envelope = parseEnvelope(file.content)
-  let key = currentPassword
-    ? await deriveSyncKey(currentPassword, envelope.kdf)
-    : await getSyncKey(envelope.kdf)
-  let value: unknown
-  let needsRekey = false
-  try {
-    value = await decryptRecord(
-      { v: envelope.v, iv: envelope.iv, data: envelope.data },
-      key,
-      'note-folders',
-    )
-  } catch (cause) {
-    const reason = cause instanceof Error && 'reason' in cause
-      ? (cause as Error & { reason?: string }).reason
-      : undefined
-    if (reason !== 'wrong-password' || !fallbackPassword) throw cause
-    key = await deriveSyncKey(fallbackPassword, envelope.kdf)
-    value = await decryptRecord(
-      { v: envelope.v, iv: envelope.iv, data: envelope.data },
-      key,
-      'note-folders',
-    )
-    needsRekey = true
-  }
+  const { value, usedFallback: needsRekey } = await decryptWithFallback<unknown>(
+    (key) => decryptRecord({ v: envelope.v, iv: envelope.iv, data: envelope.data }, key, 'note-folders'),
+    envelope.kdf,
+    primary,
+    fallback,
+  )
   const parsed = noteFoldersSchema.safeParse(value)
   if (!parsed.success) throw new SyncError('corrupt-remote', 'The encrypted GitHub note-folder manifest is invalid.')
   try {
@@ -327,13 +371,13 @@ async function syncRemoteFoldersSafely(
 
 async function rotateRemoteFolders(
   handle: GitHubHandle,
-  currentPassword: string,
-  newPassword: string,
+  currentKeys: KeyResolver,
+  newKeys: KeyResolver,
   newKdf: Envelope['kdf'],
 ): Promise<void> {
-  const remote = await readRemoteFolders(handle, currentPassword, newPassword)
+  const remote = await readRemoteFolders(handle, currentKeys, newKeys)
   if (!remote) return
-  const newKey = await deriveSyncKey(newPassword, newKdf)
+  const newKey = await newKeys(newKdf)
   const envelope = await foldersEnvelope(remote.folders, newKey, newKdf)
   await handle.putNoteFoldersFile(JSON.stringify(envelope), remote.file.sha)
 }
@@ -348,8 +392,8 @@ interface RemoteNoteRecord {
 
 async function readRemoteNotes(
   handle: GitHubHandle,
-  currentPassword?: string,
-  fallbackPassword?: string,
+  primary: KeyResolver = getSyncKey,
+  fallback?: KeyResolver,
 ): Promise<RemoteNoteRecord[]> {
   const files = await handle.listNoteFiles()
   const notes = await Promise.all(files.map(async ({ path }) => {
@@ -357,30 +401,12 @@ async function readRemoteNotes(
     const file = await handle.getNoteFile(path)
     if (!file) return null
     const envelope = parseEnvelope(file.content)
-    let key = currentPassword
-      ? await deriveSyncKey(currentPassword, envelope.kdf)
-      : await getSyncKey(envelope.kdf)
-    let value: unknown
-    let needsRekey = false
-    try {
-      value = await decryptRecord(
-        { v: envelope.v, iv: envelope.iv, data: envelope.data },
-        key,
-        `note:${id}`,
-      )
-    } catch (cause) {
-      const reason = cause instanceof Error && 'reason' in cause
-        ? (cause as Error & { reason?: string }).reason
-        : undefined
-      if (reason !== 'wrong-password' || !fallbackPassword) throw cause
-      key = await deriveSyncKey(fallbackPassword, envelope.kdf)
-      value = await decryptRecord(
-        { v: envelope.v, iv: envelope.iv, data: envelope.data },
-        key,
-        `note:${id}`,
-      )
-      needsRekey = true
-    }
+    const { value, usedFallback: needsRekey } = await decryptWithFallback<unknown>(
+      (key) => decryptRecord({ v: envelope.v, iv: envelope.iv, data: envelope.data }, key, `note:${id}`),
+      envelope.kdf,
+      primary,
+      fallback,
+    )
     const parsed = noteSchema.safeParse(value)
     if (!parsed.success || parsed.data.id !== id) {
       throw new SyncError('corrupt-remote', `The encrypted note at "${path}" is invalid.`)
@@ -408,13 +434,8 @@ async function syncRemoteNotes(
   const normalizedRemoteNotes = remoteRecords.map((record) => normalizeNote(record.note))
   const merged = mergeNotes(normalizedLocalNotes, normalizedRemoteNotes)
   const remoteById = new Map(remoteRecords.map((record) => [record.note.id, record]))
-  const mergedById = new Map(merged.value.map((note) => [note.id, note]))
-
-  for (const remote of remoteRecords) {
-    if (mergedById.has(remote.note.id)) continue
-    // Both devices have observed the tombstone, so it can be removed remotely.
-    await handle.deleteNoteFile(remote.path, remote.sha)
-  }
+  // Tombstoned note files stay in GitHub: the merge never drops a tombstone,
+  // because removing it would let a stale third device re-upload the note.
 
   for (const note of merged.value) {
     const remote = remoteById.get(note.id)
@@ -447,12 +468,12 @@ async function syncRemoteNotesSafely(
 
 async function rotateRemoteNotes(
   handle: GitHubHandle,
-  currentPassword: string,
-  newPassword: string,
+  currentKeys: KeyResolver,
+  newKeys: KeyResolver,
   newKdf: Envelope['kdf'],
 ): Promise<void> {
-  const newKey = await deriveSyncKey(newPassword, newKdf)
-  const records = await readRemoteNotes(handle, currentPassword, newPassword)
+  const newKey = await newKeys(newKdf)
+  const records = await readRemoteNotes(handle, currentKeys, newKeys)
   for (const record of records) {
     const envelope = await noteEnvelope(record.note, newKey, newKdf)
     await handle.putNoteFile(record.path, JSON.stringify(envelope), record.sha)
@@ -601,8 +622,26 @@ function prepareOutcome(
   }
 }
 
-/** Performs a merge then creates a GitHub commit only when shared data changed. */
+let activeSync: Promise<SyncRunResult> | null = null
+
+/**
+ * Performs a merge then creates a GitHub commit only when shared data changed.
+ *
+ * Only one sync runs at a time across manual and background triggers: two
+ * overlapping runs would race on the same files and SHAs.
+ */
 export async function runSync(input: SyncRunInput): Promise<SyncRunResult> {
+  if (activeSync) throw new SyncError('in-progress', 'A sync is already running.')
+  const run = runSyncOnce(input)
+  activeSync = run
+  try {
+    return await run
+  } finally {
+    activeSync = null
+  }
+}
+
+async function runSyncOnce(input: SyncRunInput): Promise<SyncRunResult> {
   const { payload } = input
   if (!isSyncConfigured(input.config)) {
     throw new SyncError('not-configured', `Sync is missing: ${missingSyncFields(input.config).join(', ')}`)

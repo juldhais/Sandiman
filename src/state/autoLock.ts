@@ -21,6 +21,9 @@ const ACTIVITY_EVENTS = [
 ] as const
 
 export function useAutoLock(): void {
+  // Only an unlocked vault has anything to lock. Arming on the onboarding
+  // screen would flip an idle new user to the unlock screen with no vault.
+  const unlocked = useVaultStore((state) => state.screen === 'vault')
   const autoLockMinutes = useVaultStore((state) => state.settings.autoLockMinutes)
   const lockOnBlur = useVaultStore((state) => state.settings.lockOnBlur)
   const lock = useVaultStore((state) => state.lock)
@@ -36,7 +39,7 @@ export function useAutoLock(): void {
 
   useEffect(() => {
     // Zero disables the idle timer entirely.
-    if (autoLockMinutes <= 0) return
+    if (!unlocked || autoLockMinutes <= 0) return
 
     const arm = () => {
       if (timerRef.current !== null) clearTimeout(timerRef.current)
@@ -56,21 +59,22 @@ export function useAutoLock(): void {
       }
       if (timerRef.current !== null) clearTimeout(timerRef.current)
     }
-  }, [autoLockMinutes])
+  }, [unlocked, autoLockMinutes])
 
   useEffect(() => {
-    if (!lockOnBlur) return
+    if (!unlocked || !lockOnBlur) return
     const onBlur = () => {
       // A tab switch triggers blur on the window; lock immediately.
       lockRef.current()
     }
     window.addEventListener('blur', onBlur)
     return () => window.removeEventListener('blur', onBlur)
-  }, [lockOnBlur])
+  }, [unlocked, lockOnBlur])
 }
 
 /** Locks the vault when the tab is hidden for an extended period. */
 export function useHiddenTabLock(minutes: number): void {
+  const unlocked = useVaultStore((state) => state.screen === 'vault')
   const lock = useVaultStore((state) => state.lock)
   const lockRef = useRef(lock)
   useEffect(() => {
@@ -78,7 +82,7 @@ export function useHiddenTabLock(minutes: number): void {
   }, [lock])
 
   useEffect(() => {
-    if (minutes <= 0) return
+    if (!unlocked || minutes <= 0) return
     let timer: ReturnType<typeof setTimeout> | null = null
 
     const onVisibility = () => {
@@ -96,5 +100,5 @@ export function useHiddenTabLock(minutes: number): void {
       document.removeEventListener('visibilitychange', onVisibility)
       if (timer !== null) clearTimeout(timer)
     }
-  }, [minutes])
+  }, [unlocked, minutes])
 }

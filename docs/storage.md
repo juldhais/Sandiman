@@ -24,7 +24,8 @@ version requires a fresh database or a deliberate upgrade path.
   encrypted.
   Edits rewrite only that item. Add/remove-record operations update item rows
   and the encrypted header count in one IndexedDB transaction. A user delete is
-  a soft-delete tombstone, so it remains stored until sync merge removes it.
+  a soft-delete tombstone, and the tombstone is kept: sync merge never drops
+  one, so a stale device cannot bring the item back.
 - **`notes`** uses `id` as its key path and stores one authenticated ciphertext
   per standalone Markdown note. The complete note, including title, body, folder
   ID, and tombstone state, is encrypted with AES-GCM under the master key and

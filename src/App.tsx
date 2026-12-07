@@ -23,8 +23,7 @@ export default function App() {
     void initialize()
   }, [initialize])
 
-  // Auto-lock is inert while the vault is locked; the hook itself only arms
-  // timers while settings are readable.
+  // Both hooks are inert unless the vault is unlocked; each checks the screen.
   useAutoLock()
   useAutoSync()
 

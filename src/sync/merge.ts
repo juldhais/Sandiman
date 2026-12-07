@@ -10,9 +10,14 @@
  *  - **Deletes are sticky.** Once a record is tombstoned, it stays tombstoned
  *    for any strictly older version. This is what stops an edit made offline
  *    before a delete from bringing the record back.
+ *  - **Tombstones are never dropped.** Even when both sides already agree a
+ *    record is deleted, the tombstone is carried forward. Dropping it would
+ *    let a third device that still holds the live record, and has not synced
+ *    since, push it back as a record nobody had seen.
  *
- * Settings are not merged per-key; they follow the newer payload wholesale,
- * which matches how a user thinks about "last device to change a setting wins".
+ * Settings are not merged per-key; they follow whichever side edited them last
+ * wholesale, which matches how a user thinks about "last device to change a
+ * setting wins".
  */
 import type {
   VaultItem,
@@ -28,8 +33,6 @@ export interface MergeCounts {
   received: number
   /** Records the local copy contributed to the result. */
   sent: number
-  /** Records dropped because both sides tombstoned them. */
-  dropped: number
   /**
    * Records both sides already agreed on.
    *
@@ -47,13 +50,10 @@ export interface MergeResult<T> {
 /**
  * Decides which of two versions of a syncable record wins.
  *
- * @returns the winning record, or null when both sides deleted it.
+ * Two tombstones resolve like any other pair: the newer one wins, and the
+ * record stays known-deleted so a third device cannot resurrect it.
  */
-function pickWinner<T extends { updatedAt: number; deleted: boolean }>(local: T, remote: T): T | null {
-  // Both deleted: keep the tombstone rather than dropping it, so the record
-  // stays known-deleted and cannot be resurrected by a third device.
-  if (local.deleted && remote.deleted) return null
-
+function pickWinner<T extends { updatedAt: number; deleted: boolean }>(local: T, remote: T): T {
   if (local.updatedAt !== remote.updatedAt) {
     return local.updatedAt > remote.updatedAt ? local : remote
   }
@@ -71,7 +71,7 @@ function mergeRecords<T extends { id: string; updatedAt: number; deleted: boolea
   const localById = new Map(local.map((record) => [record.id, record]))
 
   const result: T[] = []
-  const counts: MergeCounts = { received: 0, sent: 0, dropped: 0, unchanged: 0 }
+  const counts: MergeCounts = { received: 0, sent: 0, unchanged: 0 }
 
   for (const localRecord of local) {
     const remoteRecord = remoteById.get(localRecord.id)
@@ -83,11 +83,6 @@ function mergeRecords<T extends { id: string; updatedAt: number; deleted: boolea
     }
 
     const winner = pickWinner(localRecord, remoteRecord)
-    if (!winner) {
-      counts.dropped += 1
-      continue
-    }
-
     result.push(winner)
 
     // A record both sides agree on is counted as unchanged. Without this,
@@ -163,16 +158,20 @@ export function mergeTemplates(
 export function mergeSettings(
   local: VaultSettings,
   remote: VaultSettings,
-  localIsNewer: boolean,
-): VaultSettings {
-  return localIsNewer ? local : remote
+): { settings: VaultSettings; remoteWasNewer: boolean } {
+  // Ties (including two never-edited vaults at 0) keep the local blob.
+  const remoteWasNewer = (remote.settingsUpdatedAt ?? 0) > (local.settingsUpdatedAt ?? 0)
+  const chosen = remoteWasNewer ? remote : local
+  // Normalised so an older blob without the field compares equal to one
+  // parsed from GitHub, where the schema fills in 0.
+  return { settings: { ...chosen, settingsUpdatedAt: chosen.settingsUpdatedAt ?? 0 }, remoteWasNewer }
 }
 
 export interface PayloadMergeResult {
   payload: Omit<VaultPayload, 'sync'>
   itemCounts: MergeCounts
   templateCounts: MergeCounts
-  /** True when the remote payload carried the newer settings. */
+  /** True when the remote payload carried the more recently edited settings. */
   remoteWasNewer: boolean
   /** True when either side had records the other lacked. */
   diverged: boolean
@@ -191,8 +190,9 @@ export function mergePayloads(
   const items = mergeItems(local.items, remote.items)
   const templates = mergeTemplates(local.templates, remote.templates)
 
-  const localIsNewer = local.updatedAt >= remote.updatedAt
-  const settings = mergeSettings(local.settings, remote.settings, localIsNewer)
+  // Not `payload.updatedAt`: callers stamp the local payload with the current
+  // time at every sync, which would make local settings win every time.
+  const { settings, remoteWasNewer } = mergeSettings(local.settings, remote.settings)
 
   const diverged =
     items.counts.received > 0 ||
@@ -212,7 +212,7 @@ export function mergePayloads(
     payload,
     itemCounts: items.counts,
     templateCounts: templates.counts,
-    remoteWasNewer: !localIsNewer,
+    remoteWasNewer,
     diverged,
   }
 }
