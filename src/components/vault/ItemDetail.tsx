@@ -84,7 +84,7 @@ export function ItemDetail({ item, template, expiries, onBack, onEdit, onDelete,
         </span>
 
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-lg font-semibold">{item.title || 'Untitled'}</h2>
+          <h2 className="truncate text-xl font-semibold tracking-tight">{item.title || 'Untitled'}</h2>
           <div className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-1.5 text-xs">
             <span>{template?.name ?? 'No template'}</span>
             {item.tags.map((tag) =>
@@ -171,7 +171,7 @@ export function ItemDetail({ item, template, expiries, onBack, onEdit, onDelete,
                           />
                         </div>
                       ) : field.def.type === 'boolean' ? (
-                        <span className="text-sm">{field.value === 'true' ? 'Yes' : 'No'}</span>
+                        <span className="text-base">{field.value === 'true' ? 'Yes' : 'No'}</span>
                       ) : isNote ? (
                         isRevealed ? (
                           <FieldDisplay value={field.value} type="note" />
@@ -179,7 +179,7 @@ export function ItemDetail({ item, template, expiries, onBack, onEdit, onDelete,
                           <span className="text-muted-foreground text-sm italic">Hidden</span>
                         )
                       ) : (
-                        <span className="block text-sm break-words">
+                        <span className="block text-base break-words">
                           <FieldDisplay value={field.value} type={field.def.type} />
                         </span>
                       )}
@@ -235,7 +235,7 @@ export function ItemDetail({ item, template, expiries, onBack, onEdit, onDelete,
                 </Button>
               </div>
               {itemNotesRevealed ? (
-                <p className="text-sm leading-relaxed whitespace-pre-wrap">{item.notes}</p>
+                <p className="text-base leading-relaxed whitespace-pre-wrap">{item.notes}</p>
               ) : (
                 <p className="text-muted-foreground text-sm italic">Hidden</p>
               )}

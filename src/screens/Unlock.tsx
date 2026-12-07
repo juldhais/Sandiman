@@ -44,7 +44,7 @@ export function Unlock() {
           <div className="bg-primary/10 text-primary mx-auto flex size-12 items-center justify-center rounded-xl">
             <ShieldCheck className="size-6" />
           </div>
-          <h1 className="text-xl font-semibold tracking-tight">Vault locked</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Vault locked</h1>
           <p className="text-muted-foreground text-sm">
             Enter your master password to decrypt your vault.
           </p>

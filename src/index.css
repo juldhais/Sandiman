@@ -25,7 +25,8 @@
   --secondary: oklch(0.96 0.006 250);
   --secondary-foreground: oklch(0.28 0.02 260);
   --muted: oklch(0.96 0.006 250);
-  --muted-foreground: oklch(0.53 0.015 258);
+  /* 0.5 rather than 0.53 keeps muted text above 5:1 on accent-filled (selected) rows. */
+  --muted-foreground: oklch(0.5 0.015 258);
   --accent: oklch(0.95 0.015 258);
   --accent-foreground: oklch(0.28 0.03 260);
   --destructive: oklch(0.58 0.21 27);
@@ -58,7 +59,7 @@
   --secondary: oklch(0.26 0.02 260);
   --secondary-foreground: oklch(0.95 0.006 250);
   --muted: oklch(0.26 0.02 260);
-  --muted-foreground: oklch(0.68 0.015 258);
+  --muted-foreground: oklch(0.71 0.015 258);
   --accent: oklch(0.29 0.03 260);
   --accent-foreground: oklch(0.95 0.01 250);
   --destructive: oklch(0.65 0.19 25);
@@ -88,11 +89,15 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 
-  /* Enlarge interface typography without changing spacing or component sizes. */
+  /*
+   * Enlarge interface typography without changing spacing or component sizes.
+   * `sm` stays a step below `base` so labels and metadata read as secondary
+   * to values and body text instead of collapsing into one size.
+   */
   --text-xs: 0.8rem;
   --text-xs--line-height: 1.333333;
-  --text-sm: 1rem;
-  --text-sm--line-height: 1.428571;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.466667;
   --text-base: 1rem;
   --text-base--line-height: 1.5;
   --text-lg: 1.2rem;

@@ -155,9 +155,13 @@ export function VaultModule({
 
         <div
           className={
-            selected && view.kind !== 'expiring'
-              ? 'bg-background fixed inset-0 z-40 h-dvh min-h-0 md:static md:z-auto md:h-full'
-              : 'min-h-0'
+            view.kind === 'expiring'
+              ? 'min-h-0'
+              : selected
+                ? 'bg-background fixed inset-0 z-40 h-dvh min-h-0 md:static md:z-auto md:h-full'
+                // On mobile an empty detail column would still take a grid row
+                // and squeeze the list, so it only exists from md up.
+                : 'hidden min-h-0 md:block'
           }
         >
           {view.kind === 'expiring' ? (

@@ -113,7 +113,7 @@ export function NotesModule({
   return (
     <div className="grid h-full min-h-0 grid-cols-1 md:grid-cols-[22rem_minmax(0,1fr)]">
       <section className={`min-h-0 flex-col border-r ${selected ? 'hidden md:flex' : 'flex'}`}>
-        <div className="flex items-center gap-2 border-b p-3">
+        <div className="flex h-14 shrink-0 items-center gap-2 border-b px-3">
           <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search notes" aria-label="Search notes" type="search" />
         </div>
         {visible.length === 0 ? (
@@ -129,7 +129,7 @@ export function NotesModule({
                   type="button"
                   onClick={() => onSelect(note.id)}
                   aria-current={selectedId === note.id ? 'true' : undefined}
-                  className={`hover:bg-accent/50 w-full px-4 py-3 text-left ${selectedId === note.id ? 'bg-accent' : ''}`}
+                  className={`hover:bg-accent/50 w-full px-3 py-2.5 text-left transition-colors ${selectedId === note.id ? 'before:bg-primary relative bg-accent before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full' : ''}`}
                 >
                   <span className="block truncate text-sm font-medium">{note.title}</span>
                   <span className="text-muted-foreground mt-1 block truncate text-xs">{note.markdown.replace(/[#*`>()]/g, '').replaceAll('[', '').replaceAll(']', '').trim() || 'Empty note'}</span>

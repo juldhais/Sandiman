@@ -204,7 +204,7 @@ export function Workspace() {
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-2 border-b p-2">
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b px-3">
           <Button
             variant="ghost"
             size="icon"
@@ -215,7 +215,7 @@ export function Workspace() {
             <Menu />
           </Button>
 
-          <h1 className="flex-1 truncate text-sm font-medium">{currentTitle()}</h1>
+          <h1 className="flex-1 truncate text-base font-semibold">{currentTitle()}</h1>
 
           <Button
             variant="outline"

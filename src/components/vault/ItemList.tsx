@@ -117,7 +117,7 @@ export function ItemList({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="border-b p-3">
+      <div className="flex h-14 shrink-0 items-center border-b px-3">
         <Input
           value={search}
           onChange={(event) => onSearchChange(event.target.value)}
@@ -145,7 +145,7 @@ export function ItemList({
                 <div
                   className={cn(
                     'group hover:bg-accent/50 flex items-center gap-3 px-3 py-2.5 transition-colors',
-                    isSelected && 'bg-accent',
+                    isSelected && 'before:bg-primary relative bg-accent before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full',
                   )}
                 >
                   <button

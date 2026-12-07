@@ -117,7 +117,7 @@ export function Sidebar({
 
   return (
     <aside className="bg-sidebar text-sidebar-foreground flex h-full w-full flex-col border-r">
-      <div className="flex items-center gap-2 p-4">
+      <div className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
         <span className="bg-primary/10 text-primary flex size-8 items-center justify-center rounded-lg">
           <ShieldCheck className="size-4" />
         </span>
@@ -129,7 +129,7 @@ export function Sidebar({
         </div>
       </div>
 
-      <nav className="scrollbar-slim flex-1 space-y-2 overflow-y-auto px-2 pb-4">
+      <nav className="scrollbar-slim flex-1 space-y-2 overflow-y-auto px-2 py-3">
         <section>
           <ModuleHeading
             label="Vault"
@@ -144,7 +144,7 @@ export function Sidebar({
               <NavItem icon={<CalendarClock />} label="Expiring" count={attention} emphasis={attention > 0} active={activeVaultView?.kind === 'expiring'} onClick={() => changeVaultView({ kind: 'expiring' })} />
               <NavItem icon={<Tags />} label="Tags" count={tags.length} active={activeVaultView?.kind === 'tags'} onClick={() => changeVaultView({ kind: 'tags' })} />
               {templatesWithItems.length || items.some((item) => !item.templateId) ? (
-                <li className="text-muted-foreground px-2 pt-2 pb-1 text-[13px] font-medium tracking-wide uppercase">Templates</li>
+                <li className="text-muted-foreground px-2 pt-3 pb-1 text-xs font-semibold tracking-wider uppercase">Templates</li>
               ) : null}
               {templatesWithItems.map((template) => (
                 <NavItem
@@ -257,8 +257,10 @@ function ModuleHeading({
       aria-current={active ? 'page' : undefined}
       onClick={onClick}
       className={cn(
-        'hover:bg-sidebar-accent flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm font-semibold',
-        active && 'bg-sidebar-accent text-sidebar-accent-foreground',
+        'hover:bg-sidebar-accent focus-visible:ring-ring flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none',
+        // The active module is marked by colour only; the fill is reserved for
+        // the selected entry inside it, so only one row ever looks selected.
+        active ? 'text-primary' : 'text-sidebar-foreground',
       )}
     >
       {icon}<span className="flex-1">{label}</span><Badge variant="muted">{count}</Badge>

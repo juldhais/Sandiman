@@ -30,7 +30,7 @@ keyboard shortcuts. Zero-knowledge stays exactly as it is.
 
 ## Steps
 
-### Phase 1: Polish and consistency (done 2026-12-07, not committed)
+### Phase 1: Polish and consistency (done 2026-12-07)
 1. [x] **`src/screens/Workspace.tsx`**: the header is the only place for Add and
    Sync now.
 2. [x] **`src/components/shell/Sidebar.tsx`**:
@@ -65,20 +65,32 @@ Phase 1 notes (changes from the original plan):
 - The favourites and recents empty states move to Phase 3, along with those
   views.
 
-### Phase 2: Visual refine
-1. **`src/index.css`**:
+### Phase 2: Visual refine (done 2026-12-07)
+1. [x] **`src/index.css`**:
    - Set `--text-sm` to about 0.9375rem and adjust line-heights.
    - Check muted-foreground contrast (aim for WCAG AA) in light and dark.
    - Use a consistent radius and spacing rhythm.
-2. **Hierarchy pass** on Sidebar, ItemList, ItemDetail, the Workspace header and
+2. [x] **Hierarchy pass** on Sidebar, ItemList, ItemDetail, the Workspace header and
    NotesModule:
    - Section labels: weight and letter-spacing
    - Row heights and the selected state
    - Detail field label/value spacing
    - Header title prominence
-3. **Unlock and Onboarding**: align spacing and type with the new scale only. No
+3. [x] **Unlock and Onboarding**: align spacing and type with the new scale only. No
    flow changes.
-4. Check both themes and the mobile breakpoints (sheet nav, full-screen detail).
+4. [x] Check both themes and the mobile breakpoints (sheet nav, full-screen detail).
+
+Phase 2 notes:
+- `--text-sm` is 0.9375rem. Muted text is oklch 0.50 (light) and 0.71 (dark),
+  which gives at least 5:1 contrast on selected (accent) rows in both themes.
+- The workspace header, sidebar brand block and list search rows are all
+  `h-14`, so their borders line up. The active module heading is marked by
+  colour only; just the selected entry gets a fill. Selected list rows get a
+  primary accent bar.
+- Item detail values use `text-base`, a step above their labels.
+- Unlock's title matches Onboarding (`text-2xl`).
+- Found and fixed while testing: on mobile, the empty detail column took a
+  grid row and squeezed the item list. It now exists only from `md` up.
 
 ### Phase 3: Favourites and recents
 1. **Schema and types**:
