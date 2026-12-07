@@ -92,31 +92,43 @@ Phase 2 notes:
 - Found and fixed while testing: on mobile, the empty detail column took a
   grid row and squeezed the item list. It now exists only from `md` up.
 
-### Phase 3: Favourites and recents
-1. **Schema and types**:
+### Phase 3: Favourites and recents (done 2026-12-07)
+1. [x] **Schema and types**:
    - `src/storage/types.ts`: `favorite?: boolean` on `VaultItem`.
    - `src/storage/schema.ts`: `favorite: z.boolean().catch(false).optional()`.
    - The merge needs no change (whole-record last-write-wins).
    - Add a schema test for missing and invalid values.
-2. **`src/state/vaultStore.ts`**:
+2. [x] **`src/state/vaultStore.ts`**:
    - `toggleFavorite(id)` goes through the usual `touchItem` and persist path.
    - `recentItemIds: string[]` held in memory, with `markItemUsed(id)`.
    - `lock()` clears it.
    - Never persisted, never in `syncPayload()`.
-3. **Pure helper `src/state/recents.ts`**: `pushRecent(list, id, max = 10)`,
+3. [x] **Pure helper `src/state/recents.ts`**: `pushRecent(list, id, max = 10)`,
    with tests for dedupe, ordering, the cap, and dropping deleted IDs.
-4. **Views**:
+4. [x] **Views**:
    - Extend `VaultView` (`src/components/shell/moduleView.ts`) with
      `{ kind: 'favorites' }` and `{ kind: 'recent' }`.
    - Handle both in `VaultModule` scoping, `Workspace.currentTitle` and the
      Sidebar nav.
-5. **UI**:
+5. [x] **UI**:
    - A star toggle in the `ItemList` row and the `ItemDetail` header.
    - `ItemDetail` open, `CopyButton` copy and `openWebsite` call
      `markItemUsed`. `CopyButton` gets an optional `onCopied` callback so it
      stays generic.
-6. **Docs**: update `docs/features.md` (favourites, recents, undo), and
+6. [x] **Docs**: update `docs/features.md` (favourites, recents, undo), and
    `docs/storage.md`/`docs/sync.md` if they list item fields.
+
+Phase 3 notes:
+- `resolveRecent` in `src/state/recents.ts` maps recent ids to live items and
+  skips deleted ones; the Recent view keeps recency order (`preserveOrder` on
+  `ItemList`).
+- Opening an item from the Recent view does not count as a use, so the list
+  doesn't reorder under the cursor. Copying still counts.
+- Unstarred rows show their star only on hover or focus. The row menu also has
+  "Add to favourites" for touch screens.
+- Starring bumps `updatedAt`, which remounts the detail view and hides any
+  revealed fields, the same as after an edit.
+- Undo (step 6 in the original numbering) was delivered in Phase 1.
 
 ### Phase 4: Command palette and shortcuts
 1. `npm i cmdk`, plus a shadcn-style `src/components/ui/command.tsx` wrapper on

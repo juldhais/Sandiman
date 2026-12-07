@@ -8,6 +8,13 @@
   fields, custom fields, tags, notes, and soft deletion/restoration. Items can be
   searched locally and have their fields reordered. Template edits preserve
   values for removed fields as orphans rather than discarding them.
+- **Browsing:** Favourites (a starred flag on the item, synced like any edit),
+  Recent (items opened or copied from this session; held in memory only and
+  cleared on lock, so it never reaches disk or GitHub), Expiring, and a Tags view
+  whose chips filter to items carrying every selected tag.
+- **Delete with undo:** Deleting an item or note takes effect immediately and
+  shows an Undo toast for about eight seconds. Locking dismisses the toast.
+  Folder deletes ask for confirmation instead, because they cannot be restored.
 - **Standalone Markdown notes:** Notes have nested folders, are stored as
   individually encrypted local records, use a Milkdown Markdown editor with
   autosave, and sync one encrypted file per note. Folder names and hierarchy are

@@ -15,6 +15,7 @@ import type { KdfParams } from '@/crypto/envelope'
 import { DecryptError } from '@/crypto/aes'
 import { clearPendingSecret } from '@/lib/clipboard'
 import { newId } from '@/lib/id'
+import { pushRecent } from '@/state/recents'
 import { createBuiltinTemplates, isBuiltinTemplateId, LEGACY_NOTE_TEMPLATE_ID } from '@/storage/builtins'
 import { recoverNoteFolderId, validateFolderPlacement, validateFolderTree } from '@/storage/noteFolders'
 import { clearSyncSessionKey, setSyncSessionKey } from '@/sync/syncEngine'
@@ -73,6 +74,12 @@ export interface VaultStore {
   settings: VaultSettings
   sync: { config: GitHubSyncConfig }
 
+  /**
+   * Recently used item ids, most recent first. Session memory only: never
+   * persisted or synced, and cleared on lock. See `state/recents.ts`.
+   */
+  recentItemIds: string[]
+
   /** True while a write is in flight; the shell uses this for the save indicator. */
   saving: boolean
   /** True while unlock or creation is running, so buttons can show progress. */
@@ -96,6 +103,9 @@ export interface VaultStore {
   addItem: (item: VaultItem) => Promise<void>
   addItems: (items: VaultItem[]) => Promise<void>
   updateItem: (id: string, changes: Partial<VaultItem>) => Promise<void>
+  toggleFavorite: (id: string) => Promise<void>
+  /** Records that the user opened or copied from an item (session only). */
+  markItemUsed: (id: string) => void
   saveItemFromForm: (
     item: VaultItem,
     template: VaultTemplate | null,
@@ -284,6 +294,7 @@ export const useVaultStore = create<VaultStore>()((set, get) => {
     templates: [],
     settings: { ...DEFAULT_SETTINGS },
     sync: { config: { ...DEFAULT_GITHUB_SYNC_CONFIG } },
+    recentItemIds: [],
     saving: false,
     busy: false,
     error: null,
@@ -362,6 +373,7 @@ export const useVaultStore = create<VaultStore>()((set, get) => {
         noteFolders: [],
         deletedNoteFolders: [],
         deletedItems: [],
+        recentItemIds: [],
         sync: { config: { ...DEFAULT_GITHUB_SYNC_CONFIG } },
         error: null,
         saving: false,
@@ -386,6 +398,18 @@ export const useVaultStore = create<VaultStore>()((set, get) => {
         ),
       }))
       await persist()
+    },
+
+    async toggleFavorite(id) {
+      const item = get().items.find((candidate) => candidate.id === id)
+      if (!item) return
+      await get().updateItem(id, { favorite: !item.favorite })
+    },
+
+    markItemUsed(id) {
+      // Deliberately no persist(): recents must never reach disk or sync.
+      if (get().recentItemIds[0] === id) return
+      set((state) => ({ recentItemIds: pushRecent(state.recentItemIds, id) }))
     },
 
     async saveItemFromForm(

@@ -79,6 +79,8 @@ export function Workspace() {
     const vaultView = view.view
     switch (vaultView.kind) {
       case 'all': return 'All items'
+      case 'favorites': return 'Favourites'
+      case 'recent': return 'Recent'
       case 'expiring': return 'Expiring'
       case 'tags': return 'Tags'
       case 'template':

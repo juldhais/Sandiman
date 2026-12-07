@@ -32,6 +32,15 @@ describe('item schema field preferences', () => {
     expect(item.values.username).toBe('alice')
   })
 
+  it('keeps the favourite flag and leaves it absent on unstarred items', () => {
+    expect(itemSchema.parse({ ...baseItem, favorite: true }).favorite).toBe(true)
+    expect(itemSchema.parse(baseItem).favorite).toBeUndefined()
+  })
+
+  it('treats an invalid favourite flag as not starred', () => {
+    expect(itemSchema.parse({ ...baseItem, favorite: 'yes' }).favorite).toBe(false)
+  })
+
   it('accepts items written before per-item field preferences existed', () => {
     const item = itemSchema.parse(baseItem)
     expect(item.values.username).toBe('alice')

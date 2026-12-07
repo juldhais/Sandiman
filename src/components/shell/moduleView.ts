@@ -1,5 +1,7 @@
 export type VaultView =
   | { kind: 'all' }
+  | { kind: 'favorites' }
+  | { kind: 'recent' }
   | { kind: 'expiring' }
   | { kind: 'tags' }
   | { kind: 'template'; id: string }

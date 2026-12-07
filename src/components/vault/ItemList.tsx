@@ -5,7 +5,7 @@
  * nothing is searched off-device, so a query never leaves the browser.
  */
 import { useMemo } from 'react'
-import { AlertTriangle } from 'lucide-react'
+import { AlertTriangle, Star } from 'lucide-react'
 import { resolveFields } from '@/storage/templateEngine'
 import type { ExpiryEntry } from '@/storage/expiry'
 import type { VaultItem, VaultTemplate } from '@/storage/types'
@@ -20,7 +20,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { EmptyState } from '@/components/vault/EmptyState'
+import { EmptyState, type EmptyStateKind } from '@/components/vault/EmptyState'
 import { ExpiryBadge } from '@/components/ExpiryBadge'
 import { TemplateIcon } from '@/components/TemplateIcon'
 
@@ -56,6 +56,11 @@ export interface ItemListProps {
   vaultIsEmpty: boolean
   /** True when a tag filter is narrowing `items`. */
   tagFilterActive?: boolean
+  /** Empty state to show when this view simply has no items. */
+  scopeEmptyKind?: Extract<EmptyStateKind, 'scope' | 'favorites' | 'recent'>
+  /** Keep the given order (e.g. most recent first) instead of sorting by title. */
+  preserveOrder?: boolean
+  onToggleFavorite: (id: string) => void
   onAdd?: () => void
   loading?: boolean
 }
@@ -89,6 +94,9 @@ export function ItemList({
   expiriesByItem,
   vaultIsEmpty,
   tagFilterActive = false,
+  scopeEmptyKind = 'scope',
+  preserveOrder = false,
+  onToggleFavorite,
   onAdd,
   loading = false,
 }: ItemListProps) {
@@ -98,11 +106,15 @@ export function ItemList({
   )
 
   const visible = useMemo(
-    () =>
-      items
-        .filter((item) => matchesQuery(item, item.templateId ? (templateById.get(item.templateId) ?? null) : null, search))
-        .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' })),
-    [items, templateById, search],
+    () => {
+      const matching = items.filter((item) =>
+        matchesQuery(item, item.templateId ? (templateById.get(item.templateId) ?? null) : null, search),
+      )
+      return preserveOrder
+        ? matching
+        : matching.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }))
+    },
+    [items, templateById, search, preserveOrder],
   )
 
   if (loading) {
@@ -129,7 +141,7 @@ export function ItemList({
 
       {visible.length === 0 ? (
         <EmptyState
-          kind={vaultIsEmpty ? 'vault' : search.length > 0 ? 'search' : tagFilterActive ? 'tags' : 'scope'}
+          kind={vaultIsEmpty ? 'vault' : search.length > 0 ? 'search' : tagFilterActive ? 'tags' : scopeEmptyKind}
           onAdd={onAdd}
         />
       ) : (
@@ -182,6 +194,23 @@ export function ItemList({
                   <div className="flex shrink-0 items-center gap-1">
                     {worst ? <ExpiryBadge entry={worst} /> : null}
 
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => onToggleFavorite(item.id)}
+                      aria-label={item.favorite ? `Remove ${item.title || 'item'} from favourites` : `Add ${item.title || 'item'} to favourites`}
+                      aria-pressed={item.favorite === true}
+                      // Unstarred rows show the star only on hover or focus to
+                      // keep the list calm; touch users have the menu entry.
+                      className={cn(
+                        item.favorite
+                          ? 'text-warning'
+                          : 'text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100',
+                      )}
+                    >
+                      <Star className={cn(item.favorite && 'fill-current')} />
+                    </Button>
+
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button
@@ -195,6 +224,9 @@ export function ItemList({
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onSelect={() => onEdit(item.id)}>
                           Edit
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => onToggleFavorite(item.id)}>
+                          {item.favorite ? 'Remove from favourites' : 'Add to favourites'}
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem

@@ -1,13 +1,14 @@
 /** Empty and zero-result states for the item list. */
-import { Inbox, Plus, SearchX, Tags, Vault } from 'lucide-react'
+import { History, Inbox, Plus, SearchX, Star, Tags, Vault } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 /**
  * Why the list is empty, from most to least fundamental: an empty vault wins
  * over a search with no matches, which wins over a tag filter, which wins over
- * a view (such as Expiring) that simply has nothing in it.
+ * a view (such as Expiring, Favourites or Recent) that simply has nothing in
+ * it.
  */
-export type EmptyStateKind = 'vault' | 'search' | 'tags' | 'scope'
+export type EmptyStateKind = 'vault' | 'search' | 'tags' | 'scope' | 'favorites' | 'recent'
 
 const COPY: Record<EmptyStateKind, { title: string; body: string }> = {
   vault: {
@@ -26,7 +27,24 @@ const COPY: Record<EmptyStateKind, { title: string; body: string }> = {
     title: 'Nothing here',
     body: 'No items belong to this view yet.',
   },
+  favorites: {
+    title: 'No favourites yet',
+    body: 'Star an item to keep it here for quick access.',
+  },
+  recent: {
+    title: 'Nothing used yet',
+    body: 'Items you open or copy from appear here until you lock the vault.',
+  },
 }
+
+const ICONS = {
+  vault: Vault,
+  search: SearchX,
+  tags: Tags,
+  scope: Inbox,
+  favorites: Star,
+  recent: History,
+} satisfies Record<EmptyStateKind, unknown>
 
 export function EmptyState({
   kind,
@@ -35,7 +53,7 @@ export function EmptyState({
   kind: EmptyStateKind
   onAdd?: () => void
 }) {
-  const Icon = kind === 'vault' ? Vault : kind === 'search' ? SearchX : kind === 'tags' ? Tags : Inbox
+  const Icon = ICONS[kind]
   const copy = COPY[kind]
 
   return (

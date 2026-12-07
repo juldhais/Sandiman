@@ -65,6 +65,7 @@ export const itemSchema = z.object({
   hiddenFieldIds: z.array(z.string()).catch([]).optional(),
   tags: z.array(z.string()).catch([]),
   notes: z.string().catch(''),
+  favorite: z.boolean().catch(false).optional(),
   createdAt: epochMs(0),
   updatedAt: epochMs(0),
   deleted: z.boolean().catch(false),

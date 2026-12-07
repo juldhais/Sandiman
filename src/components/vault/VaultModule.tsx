@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { collectExpiries, type ExpiryEntry } from '@/storage/expiry'
 import { collectTagCounts, filterByTags } from '@/storage/tags'
+import { resolveRecent } from '@/state/recents'
 import type { VaultItem, VaultTemplate } from '@/storage/types'
 import { useVaultStore } from '@/state/vaultStore'
 import type { VaultView } from '@/components/shell/moduleView'
@@ -29,6 +30,9 @@ export function VaultModule({
   const settings = useVaultStore((state) => state.settings)
   const deleteItem = useVaultStore((state) => state.deleteItem)
   const restoreItem = useVaultStore((state) => state.restoreItem)
+  const toggleFavorite = useVaultStore((state) => state.toggleFavorite)
+  const markItemUsed = useVaultStore((state) => state.markItemUsed)
+  const recentItemIds = useVaultStore((state) => state.recentItemIds)
   const [search, setSearch] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [selectedTags, setSelectedTags] = useState<string[]>([])
@@ -70,13 +74,17 @@ export function VaultModule({
         return view.id === '' ? items.filter((item) => !item.templateId) : items.filter((item) => item.templateId === view.id)
       case 'expiring':
         return items.filter((item) => (expiriesByItem.get(item.id)?.length ?? 0) > 0)
+      case 'favorites':
+        return items.filter((item) => item.favorite)
+      case 'recent':
+        return resolveRecent(recentItemIds, items)
       case 'tags':
         return filterByTags(items, activeTags)
       case 'all':
       default:
         return items
     }
-  }, [view, items, expiriesByItem, activeTags])
+  }, [view, items, expiriesByItem, activeTags, recentItemIds])
   const selected = useMemo(() => items.find((item) => item.id === selectedId) ?? null, [items, selectedId])
 
   useEffect(() => {
@@ -89,6 +97,13 @@ export function VaultModule({
     setFormState({ open: true, item: null, templateId: createRequest.templateId })
     onCreateHandled()
   }, [createRequest, onCreateHandled])
+
+  function selectItem(id: string): void {
+    setSelectedId(id)
+    // Opening from the Recent view does not count as a new use: it would
+    // reorder the list under the user's cursor. Copying still counts.
+    if (view.kind !== 'recent') markItemUsed(id)
+  }
 
   function toggleTag(tag: string): void {
     setSelectedTags((current) =>
@@ -137,7 +152,7 @@ export function VaultModule({
               items={scopedItems}
               templates={liveTemplates}
               selectedId={selectedId}
-              onSelect={setSelectedId}
+              onSelect={selectItem}
               onEdit={(id) => {
                 const item = items.find((candidate) => candidate.id === id)
                 if (item) openEdit(item)
@@ -148,6 +163,9 @@ export function VaultModule({
               expiriesByItem={expiriesByItem}
               vaultIsEmpty={items.length === 0}
               tagFilterActive={view.kind === 'tags' && activeTags.length > 0}
+              scopeEmptyKind={view.kind === 'favorites' ? 'favorites' : view.kind === 'recent' ? 'recent' : 'scope'}
+              preserveOrder={view.kind === 'recent'}
+              onToggleFavorite={(id) => void toggleFavorite(id)}
               onAdd={() => setFormState({ open: true, item: null, templateId: null })}
             />
           </div>
@@ -165,7 +183,7 @@ export function VaultModule({
           }
         >
           {view.kind === 'expiring' ? (
-            <ExpiryDashboard summary={expiry} onSelectItem={setSelectedId} />
+            <ExpiryDashboard summary={expiry} onSelectItem={selectItem} />
           ) : selected ? (
             <ItemDetail
               key={`${selected.id}:${selected.updatedAt}`}
@@ -176,6 +194,8 @@ export function VaultModule({
               onEdit={() => openEdit(selected)}
               onDelete={() => removeItem(selected.id)}
               onTagClick={showTag}
+              onToggleFavorite={() => void toggleFavorite(selected.id)}
+              onUsed={() => markItemUsed(selected.id)}
             />
           ) : (
             <DetailPlaceholder itemCount={items.length} />

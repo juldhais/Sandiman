@@ -6,7 +6,7 @@
  * until revealed individually.
  */
 import { useMemo, useState } from 'react'
-import { ArrowLeft, Eye, EyeOff, ExternalLink, Pencil, Trash2 } from 'lucide-react'
+import { ArrowLeft, Eye, EyeOff, ExternalLink, Pencil, Star, Trash2 } from 'lucide-react'
 import { populatedFields, resolveFields } from '@/storage/templateEngine'
 import type { ExpiryEntry } from '@/storage/expiry'
 import type { VaultItem, VaultTemplate } from '@/storage/types'
@@ -19,6 +19,7 @@ import { FieldDisplay } from '@/components/FieldControl'
 import { PasswordInput } from '@/components/PasswordInput'
 import { ExpiryBadge } from '@/components/ExpiryBadge'
 import { TemplateIcon } from '@/components/TemplateIcon'
+import { cn } from '@/lib/cn'
 
 export interface ItemDetailProps {
   item: VaultItem
@@ -29,9 +30,22 @@ export interface ItemDetailProps {
   onDelete: () => void
   /** Opens the Tags view filtered to this tag. */
   onTagClick?: (tag: string) => void
+  onToggleFavorite?: () => void
+  /** Called when the user copies a field or opens the website (recents). */
+  onUsed?: () => void
 }
 
-export function ItemDetail({ item, template, expiries, onBack, onEdit, onDelete, onTagClick }: ItemDetailProps) {
+export function ItemDetail({
+  item,
+  template,
+  expiries,
+  onBack,
+  onEdit,
+  onDelete,
+  onTagClick,
+  onToggleFavorite,
+  onUsed,
+}: ItemDetailProps) {
   const settings = useVaultStore((state) => state.settings)
 
   // Field ids the user has chosen to reveal. Reset when switching items so a
@@ -63,6 +77,7 @@ export function ItemDetail({ item, template, expiries, onBack, onEdit, onDelete,
     const url = item.values.url
     if (!url) return
     window.open(url.startsWith('http') ? url : `https://${url}`, '_blank', 'noopener,noreferrer')
+    onUsed?.()
   }
 
   const website = item.values.url
@@ -110,6 +125,18 @@ export function ItemDetail({ item, template, expiries, onBack, onEdit, onDelete,
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
+          {onToggleFavorite ? (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={onToggleFavorite}
+              aria-label={item.favorite ? 'Remove from favourites' : 'Add to favourites'}
+              aria-pressed={item.favorite === true}
+              className={cn(item.favorite && 'text-warning hover:text-warning')}
+            >
+              <Star className={cn(item.favorite && 'fill-current')} />
+            </Button>
+          ) : null}
           {website ? (
             <Button variant="ghost" size="icon-sm" onClick={openWebsite} aria-label="Open website">
               <ExternalLink />
@@ -206,6 +233,7 @@ export function ItemDetail({ item, template, expiries, onBack, onEdit, onDelete,
                         secret={isSecret}
                         label={field.def.label}
                         clearAfterSeconds={settings.clipboardClearSeconds}
+                        onCopied={onUsed}
                       />
                     ) : null}
                   </dd>

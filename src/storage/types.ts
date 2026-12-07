@@ -99,6 +99,11 @@ export interface VaultItem extends Syncable {
   hiddenFieldIds?: string[]
   tags: string[]
   notes: string
+  /**
+   * Starred by the user. Synced like any other edit (last write wins), so
+   * starring bumps `updatedAt`. Omitted on items that were never starred.
+   */
+  favorite?: boolean
 }
 
 /** A standalone Markdown note, stored separately from ordinary vault items. */

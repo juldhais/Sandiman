@@ -3,12 +3,14 @@ import { useMemo, useState } from 'react'
 import {
   CalendarClock,
   Clock,
+  History,
   KeyRound,
   Layers,
   LayoutGrid,
   Loader2,
   Settings,
   ShieldCheck,
+  Star,
   StickyNote,
   Tags,
   Unlock,
@@ -19,6 +21,7 @@ import { ALL_NOTES_FOLDER_ID } from '@/storage/noteFolders'
 import { collectTagCounts } from '@/storage/tags'
 import type { VaultNoteFolder } from '@/storage/types'
 import { useVaultStore } from '@/state/vaultStore'
+import { resolveRecent } from '@/state/recents'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
@@ -66,6 +69,7 @@ export function Sidebar({
   const templates = useVaultStore((state) => state.templates)
   const settings = useVaultStore((state) => state.settings)
   const saving = useVaultStore((state) => state.saving)
+  const recentItemIds = useVaultStore((state) => state.recentItemIds)
   const addNoteFolder = useVaultStore((state) => state.addNoteFolder)
   const updateNoteFolder = useVaultStore((state) => state.updateNoteFolder)
   const deleteNoteFolder = useVaultStore((state) => state.deleteNoteFolder)
@@ -89,6 +93,8 @@ export function Sidebar({
     [items, templates, settings.expiryWarningDays],
   )
   const attention = expiry.expired + expiry.critical + expiry.warning
+  const favoriteCount = items.filter((item) => item.favorite).length
+  const recentCount = resolveRecent(recentItemIds, items).length
   const activeVaultView = view.module === 'vault' ? view.view : null
   const selectedFolderId = view.module === 'notes' ? view.folderId : ALL_NOTES_FOLDER_ID
 
@@ -141,6 +147,8 @@ export function Sidebar({
           {view.module === 'vault' ? (
             <ul className="mt-1 space-y-0.5 pl-2">
               <NavItem icon={<LayoutGrid />} label="All items" count={items.length} active={activeVaultView?.kind === 'all'} onClick={() => changeVaultView({ kind: 'all' })} />
+              <NavItem icon={<Star />} label="Favourites" count={favoriteCount} active={activeVaultView?.kind === 'favorites'} onClick={() => changeVaultView({ kind: 'favorites' })} />
+              <NavItem icon={<History />} label="Recent" count={recentCount} active={activeVaultView?.kind === 'recent'} onClick={() => changeVaultView({ kind: 'recent' })} />
               <NavItem icon={<CalendarClock />} label="Expiring" count={attention} emphasis={attention > 0} active={activeVaultView?.kind === 'expiring'} onClick={() => changeVaultView({ kind: 'expiring' })} />
               <NavItem icon={<Tags />} label="Tags" count={tags.length} active={activeVaultView?.kind === 'tags'} onClick={() => changeVaultView({ kind: 'tags' })} />
               {templatesWithItems.length || items.some((item) => !item.templateId) ? (
